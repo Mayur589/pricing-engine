@@ -21,13 +21,14 @@ type CashFlow struct {
 	PaymentDate         Date
 	Type                CashFlowType
 	Amount              *apd.Decimal
-	DetachmentDate      *Date        // Set for coupon events returned by CashFlows.
-	AccruedContribution *apd.Decimal // Set for coupon events returned by CashFlows.
+	AnnualRate          *apd.Decimal // Set for coupon events.
+	DetachmentDate      *Date        // Set when coupon entitlement is evaluated at settlement.
+	AccruedContribution *apd.Decimal // Set when coupon accrual is evaluated at settlement.
 	detached            bool
 }
 
 // Entitled reports whether this event is included in the buyer's valuation.
-// CashFlows evaluates coupon detachment at settlement.
+// Cash-flow audits evaluate coupon detachment at settlement.
 func (event CashFlow) Entitled() bool {
 	return !event.detached
 }
@@ -40,6 +41,12 @@ type CashFlowResult struct {
 	Events               []CashFlow
 }
 
+// CouponRateStep sets the annual rate from an unadjusted coupon period start.
+type CouponRateStep struct {
+	EffectiveDate Date
+	AnnualRate    *apd.Decimal
+}
+
 // CashFlows returns fixed-rate bullet bond payments due strictly after settlement,
 // including detached coupons for audit, in payment order.
 func CashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount, annualRate, redemptionFactor *apd.Decimal) (CashFlowResult, error) {
@@ -47,6 +54,20 @@ func CashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceA
 	if err != nil {
 		return CashFlowResult{}, err
 	}
+	return cashFlowsAtSettlement(periods, dayCount, settlement, faceAmount, events)
+}
+
+// StepUpCashFlows reports the buyer's scheduled cash flows and accrued interest
+// using a rate ladder that begins at the bond's accrual start.
+func StepUpCashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount *apd.Decimal, rates []CouponRateStep, redemptionFactor *apd.Decimal) (CashFlowResult, error) {
+	events, err := bulletCashFlows(periods, dayCount, faceAmount, rates, redemptionFactor)
+	if err != nil {
+		return CashFlowResult{}, err
+	}
+	return cashFlowsAtSettlement(periods, dayCount, settlement, faceAmount, events)
+}
+
+func cashFlowsAtSettlement(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount *apd.Decimal, events []CashFlow) (CashFlowResult, error) {
 	events = slices.DeleteFunc(events, func(event CashFlow) bool {
 		return event.PaymentDate.Compare(settlement) <= 0
 	})
@@ -68,7 +89,7 @@ func CashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceA
 		detachmentDate := period.DetachmentDate()
 		event.DetachmentDate = &detachmentDate
 		event.detached = settlement.Compare(detachmentDate) >= 0
-		earned, err := earnedCoupon(period, settlement, dayCount, faceAmount, annualRate)
+		earned, err := earnedCoupon(period, settlement, dayCount, faceAmount, event.AnnualRate)
 		if err != nil {
 			return CashFlowResult{}, fmt.Errorf("coupon period %d: %w", period.Index, err)
 		}
@@ -105,14 +126,22 @@ func earnedCoupon(period CouponPeriod, settlement Date, dayCount DayCount, openi
 // FixedCashFlows calculates payments for a fixed-rate bullet bond in payment-date
 // order. A nil redemption factor pays at par.
 func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annualRate, redemptionFactor *apd.Decimal) ([]CashFlow, error) {
+	if len(periods) == 0 {
+		return nil, fmt.Errorf("expected 1 to 1200 coupon periods")
+	}
+	rates := []CouponRateStep{{EffectiveDate: periods[0].Start, AnnualRate: annualRate}}
+	return bulletCashFlows(periods, dayCount, faceAmount, rates, redemptionFactor)
+}
+
+func bulletCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.Decimal, rates []CouponRateStep, redemptionFactor *apd.Decimal) ([]CashFlow, error) {
 	if len(periods) == 0 || len(periods) > 1200 {
 		return nil, fmt.Errorf("expected 1 to 1200 coupon periods")
 	}
 	if faceAmount == nil || faceAmount.Form != apd.Finite || faceAmount.Sign() <= 0 {
 		return nil, fmt.Errorf("face amount must be finite and positive")
 	}
-	if annualRate == nil || annualRate.Form != apd.Finite || annualRate.Cmp(apd.New(-1, 0)) < 0 || annualRate.Cmp(apd.New(3, 0)) > 0 {
-		return nil, fmt.Errorf("annual coupon rate must be finite and between -1 and 3")
+	if err := validateCouponRates(periods, rates); err != nil {
+		return nil, err
 	}
 	if redemptionFactor == nil {
 		redemptionFactor = apd.New(1, 0)
@@ -122,10 +151,15 @@ func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annua
 	}
 
 	events := make([]CashFlow, 0, len(periods)+1)
+	rateIndex := 0
 	for i, period := range periods {
 		if period.Index != i || period.Start.Compare(period.End) >= 0 || (i > 0 && period.Start != periods[i-1].End) {
 			return nil, fmt.Errorf("coupon period %d must have a positive span and follow the schedule order", i)
 		}
+		if next := rateIndex + 1; next < len(rates) && rates[next].EffectiveDate == period.Start {
+			rateIndex = next
+		}
+		annualRate := rates[rateIndex].AnnualRate
 		fraction, err := period.YearFraction(dayCount, period.Start, period.End)
 		if err != nil {
 			return nil, fmt.Errorf("coupon period %d: %w", i, err)
@@ -134,7 +168,13 @@ func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annua
 		if err != nil {
 			return nil, fmt.Errorf("coupon period %d: %w", i, err)
 		}
-		events = append(events, CashFlow{PeriodIndex: i, PaymentDate: period.PaymentDate(), Type: CouponPayment, Amount: amount})
+		events = append(events, CashFlow{
+			PeriodIndex: i,
+			PaymentDate: period.PaymentDate(),
+			Type:        CouponPayment,
+			Amount:      amount,
+			AnnualRate:  new(apd.Decimal).Set(annualRate),
+		})
 	}
 
 	var redemption apd.Decimal
@@ -148,6 +188,31 @@ func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annua
 		return a.PaymentDate.Compare(b.PaymentDate)
 	})
 	return events, nil
+}
+
+func validateCouponRates(periods []CouponPeriod, rates []CouponRateStep) error {
+	if len(rates) == 0 || rates[0].EffectiveDate != periods[0].Start {
+		return fmt.Errorf("coupon rate ladder must begin at accrual start %s", periods[0].Start)
+	}
+
+	minimum, maximum := apd.New(-1, 0), apd.New(3, 0)
+	periodIndex := 0
+	for i, entry := range rates {
+		if i > 0 && entry.EffectiveDate.Compare(rates[i-1].EffectiveDate) <= 0 {
+			return fmt.Errorf("coupon rate dates must be strictly increasing at %s", entry.EffectiveDate)
+		}
+		rate := entry.AnnualRate
+		if rate == nil || rate.Form != apd.Finite || rate.Cmp(minimum) < 0 || rate.Cmp(maximum) > 0 {
+			return fmt.Errorf("annual coupon rate on %s must be finite and between -1 and 3", entry.EffectiveDate)
+		}
+		for periodIndex < len(periods) && periods[periodIndex].Start.Compare(entry.EffectiveDate) < 0 {
+			periodIndex++
+		}
+		if periodIndex == len(periods) || periods[periodIndex].Start != entry.EffectiveDate {
+			return fmt.Errorf("coupon rate date %s must be an unadjusted coupon period start", entry.EffectiveDate)
+		}
+	}
+	return nil
 }
 
 func couponAmount(openingPrincipal, annualRate, fraction *apd.Decimal) (*apd.Decimal, error) {
