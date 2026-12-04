@@ -21,6 +21,8 @@ type CashFlow struct {
 	PaymentDate         Date
 	Type                CashFlowType
 	Amount              *apd.Decimal
+	OpeningPrincipal    *apd.Decimal // Set for coupon events.
+	PrincipalRetired    *apd.Decimal // Set for principal events, in nominal units.
 	AnnualRate          *apd.Decimal // Set for coupon events.
 	DetachmentDate      *Date        // Set when coupon entitlement is evaluated at settlement.
 	AccruedContribution *apd.Decimal // Set when coupon accrual is evaluated at settlement.
@@ -47,6 +49,13 @@ type CouponRateStep struct {
 	AnnualRate    *apd.Decimal
 }
 
+// PrincipalRepayment retires a nominal amount at par on a coupon's payment date.
+// PeriodEnd identifies that coupon by its unadjusted end date.
+type PrincipalRepayment struct {
+	PeriodEnd Date
+	Amount    *apd.Decimal
+}
+
 // CashFlows returns fixed-rate bullet bond payments due strictly after settlement,
 // including detached coupons for audit, in payment order.
 func CashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount, annualRate, redemptionFactor *apd.Decimal) (CashFlowResult, error) {
@@ -60,7 +69,13 @@ func CashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceA
 // StepUpCashFlows reports the buyer's scheduled cash flows and accrued interest
 // using a rate ladder that begins at the bond's accrual start.
 func StepUpCashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount *apd.Decimal, rates []CouponRateStep, redemptionFactor *apd.Decimal) (CashFlowResult, error) {
-	events, err := bulletCashFlows(periods, dayCount, faceAmount, rates, redemptionFactor)
+	return AmortizingCashFlows(periods, dayCount, settlement, faceAmount, rates, nil, redemptionFactor)
+}
+
+// AmortizingCashFlows reports payments and accrued interest for a coupon bond
+// with optional intermediate repayments. A single rate step sets a fixed rate.
+func AmortizingCashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount *apd.Decimal, rates []CouponRateStep, repayments []PrincipalRepayment, redemptionFactor *apd.Decimal) (CashFlowResult, error) {
+	events, err := scheduledCashFlows(periods, dayCount, faceAmount, rates, repayments, redemptionFactor)
 	if err != nil {
 		return CashFlowResult{}, err
 	}
@@ -68,17 +83,23 @@ func StepUpCashFlows(periods []CouponPeriod, dayCount DayCount, settlement Date,
 }
 
 func cashFlowsAtSettlement(periods []CouponPeriod, dayCount DayCount, settlement Date, faceAmount *apd.Decimal, events []CashFlow) (CashFlowResult, error) {
-	events = slices.DeleteFunc(events, func(event CashFlow) bool {
-		return event.PaymentDate.Compare(settlement) <= 0
-	})
+	outstanding := new(apd.Decimal).Set(faceAmount)
+	firstFuture := 0
+	for firstFuture < len(events) && events[firstFuture].PaymentDate.Compare(settlement) <= 0 {
+		event := events[firstFuture]
+		if event.Type == PrincipalPayment {
+			if err := retirePrincipal(outstanding, event.PrincipalRetired); err != nil {
+				return CashFlowResult{}, err
+			}
+		}
+		firstFuture++
+	}
+	events = slices.Delete(events, 0, firstFuture)
 	result := CashFlowResult{
 		SettlementDate:       settlement,
-		OutstandingPrincipal: apd.New(0, 0),
+		OutstandingPrincipal: outstanding,
 		AccruedAmount:        apd.New(0, 0),
 		Events:               events,
-	}
-	if len(events) > 0 {
-		result.OutstandingPrincipal.Set(faceAmount)
 	}
 	for i := range events {
 		event := &events[i]
@@ -89,7 +110,7 @@ func cashFlowsAtSettlement(periods []CouponPeriod, dayCount DayCount, settlement
 		detachmentDate := period.DetachmentDate()
 		event.DetachmentDate = &detachmentDate
 		event.detached = settlement.Compare(detachmentDate) >= 0
-		earned, err := earnedCoupon(period, settlement, dayCount, faceAmount, event.AnnualRate)
+		earned, err := earnedCoupon(period, settlement, dayCount, event.OpeningPrincipal, event.AnnualRate)
 		if err != nil {
 			return CashFlowResult{}, fmt.Errorf("coupon period %d: %w", period.Index, err)
 		}
@@ -130,10 +151,10 @@ func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annua
 		return nil, fmt.Errorf("expected 1 to 1200 coupon periods")
 	}
 	rates := []CouponRateStep{{EffectiveDate: periods[0].Start, AnnualRate: annualRate}}
-	return bulletCashFlows(periods, dayCount, faceAmount, rates, redemptionFactor)
+	return scheduledCashFlows(periods, dayCount, faceAmount, rates, nil, redemptionFactor)
 }
 
-func bulletCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.Decimal, rates []CouponRateStep, redemptionFactor *apd.Decimal) ([]CashFlow, error) {
+func scheduledCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.Decimal, rates []CouponRateStep, repayments []PrincipalRepayment, redemptionFactor *apd.Decimal) ([]CashFlow, error) {
 	if len(periods) == 0 || len(periods) > 1200 {
 		return nil, fmt.Errorf("expected 1 to 1200 coupon periods")
 	}
@@ -143,6 +164,9 @@ func bulletCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.
 	if err := validateCouponRates(periods, rates); err != nil {
 		return nil, err
 	}
+	if err := validateRepayments(periods, repayments); err != nil {
+		return nil, err
+	}
 	if redemptionFactor == nil {
 		redemptionFactor = apd.New(1, 0)
 	}
@@ -150,7 +174,8 @@ func bulletCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.
 		return nil, fmt.Errorf("redemption factor must be finite and positive")
 	}
 
-	events := make([]CashFlow, 0, len(periods)+1)
+	balance := new(apd.Decimal).Set(faceAmount)
+	events := make([]CashFlow, 0, len(periods)+len(repayments)+1)
 	rateIndex := 0
 	for i, period := range periods {
 		if period.Index != i || period.Start.Compare(period.End) >= 0 || (i > 0 && period.Start != periods[i-1].End) {
@@ -164,30 +189,78 @@ func bulletCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *apd.
 		if err != nil {
 			return nil, fmt.Errorf("coupon period %d: %w", i, err)
 		}
-		amount, err := couponAmount(faceAmount, annualRate, fraction)
+		amount, err := couponAmount(balance, annualRate, fraction)
 		if err != nil {
 			return nil, fmt.Errorf("coupon period %d: %w", i, err)
 		}
 		events = append(events, CashFlow{
-			PeriodIndex: i,
-			PaymentDate: period.PaymentDate(),
-			Type:        CouponPayment,
-			Amount:      amount,
-			AnnualRate:  new(apd.Decimal).Set(annualRate),
+			PeriodIndex:      i,
+			PaymentDate:      period.PaymentDate(),
+			Type:             CouponPayment,
+			Amount:           amount,
+			OpeningPrincipal: new(apd.Decimal).Set(balance),
+			AnnualRate:       new(apd.Decimal).Set(annualRate),
 		})
+		if len(repayments) > 0 && repayments[0].PeriodEnd == period.End {
+			nominal := repayments[0].Amount
+			if err := retirePrincipal(balance, nominal); err != nil {
+				return nil, err
+			}
+			if balance.Sign() <= 0 {
+				return nil, fmt.Errorf("principal repayments must leave positive principal at maturity")
+			}
+			events = append(events, CashFlow{
+				PeriodIndex:      i,
+				PaymentDate:      period.PaymentDate(),
+				Type:             PrincipalPayment,
+				Amount:           new(apd.Decimal).Set(nominal),
+				PrincipalRetired: new(apd.Decimal).Set(nominal),
+			})
+			repayments = repayments[1:]
+		}
 	}
 
 	var redemption apd.Decimal
-	_, err := workingContext.Mul(&redemption, faceAmount, redemptionFactor)
+	_, err := workingContext.Mul(&redemption, balance, redemptionFactor)
 	if err := checkDecimalResult("calculate maturity redemption", &redemption, err); err != nil {
 		return nil, err
 	}
 	last := periods[len(periods)-1]
-	events = append(events, CashFlow{PeriodIndex: last.Index, PaymentDate: last.PaymentDate(), Type: PrincipalPayment, Amount: &redemption})
+	events = append(events, CashFlow{
+		PeriodIndex:      last.Index,
+		PaymentDate:      last.PaymentDate(),
+		Type:             PrincipalPayment,
+		Amount:           &redemption,
+		PrincipalRetired: balance,
+	})
 	slices.SortStableFunc(events, func(a, b CashFlow) int {
 		return a.PaymentDate.Compare(b.PaymentDate)
 	})
 	return events, nil
+}
+
+func validateRepayments(periods []CouponPeriod, repayments []PrincipalRepayment) error {
+	periodIndex := 0
+	for i, repayment := range repayments {
+		if i > 0 && repayment.PeriodEnd.Compare(repayments[i-1].PeriodEnd) <= 0 {
+			return fmt.Errorf("principal repayment dates must be strictly increasing at %s", repayment.PeriodEnd)
+		}
+		if repayment.Amount == nil || repayment.Amount.Form != apd.Finite || repayment.Amount.Sign() <= 0 {
+			return fmt.Errorf("principal repayment amount on %s must be finite and positive", repayment.PeriodEnd)
+		}
+		for periodIndex < len(periods)-1 && periods[periodIndex].End.Compare(repayment.PeriodEnd) < 0 {
+			periodIndex++
+		}
+		if periodIndex == len(periods)-1 || periods[periodIndex].End != repayment.PeriodEnd {
+			return fmt.Errorf("principal repayment date %s must be an unadjusted coupon end before maturity", repayment.PeriodEnd)
+		}
+	}
+	return nil
+}
+
+func retirePrincipal(balance, nominal *apd.Decimal) error {
+	_, err := apd.BaseContext.Sub(balance, balance, nominal)
+	return checkDecimalResult("subtract nominal principal retired", balance, err)
 }
 
 func validateCouponRates(periods []CouponPeriod, rates []CouponRateStep) error {
