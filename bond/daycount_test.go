@@ -163,3 +163,91 @@ func TestCouponYearFractionICMARejectsInvalidContext(t *testing.T) {
 		})
 	}
 }
+
+func TestYearFractionThirty360(t *testing.T) {
+	eom := ScheduleRoll{Convention: EndOfMonth}
+	day31 := ScheduleRoll{Convention: DayOfMonth, Day: 31}
+	for _, tc := range []struct {
+		name, start, end, maturity string
+		convention                 DayCount
+		frequency, days            int
+		roll                       ScheduleRoll
+	}{
+		{"European February end", "2025-01-31", "2025-02-28", "2025-02-28", ThirtyE360, 1, 28, eom},
+		{"ISDA ordinary February end", "2025-01-31", "2025-02-28", "2025-03-31", ThirtyE360ISDA, 1, 30, eom},
+		{"ISDA February maturity", "2025-01-31", "2025-02-28", "2025-02-28", ThirtyE360ISDA, 1, 28, eom},
+		{"ISDA February start", "2025-02-28", "2025-03-31", "2025-03-31", ThirtyE360ISDA, 1, 30, eom},
+		{"ISDA leap-day maturity", "2024-01-31", "2024-02-29", "2024-02-29", ThirtyE360ISDA, 1, 29, eom},
+		{"US month end with EOM roll", "2025-02-28", "2025-03-31", "2025-03-31", ThirtyU360, 1, 30, eom},
+		{"US month end with day-31 roll", "2025-02-28", "2025-03-31", "2025-03-31", ThirtyU360, 1, 33, day31},
+		{"US two February ends with EOM roll", "2024-02-29", "2025-02-28", "2025-02-28", ThirtyU360, 12, 360, eom},
+		{"US two February ends with day-31 roll", "2024-02-29", "2025-02-28", "2025-02-28", ThirtyU360, 12, 359, day31},
+		{"US February end only", "2025-01-31", "2025-02-28", "2025-02-28", ThirtyU360, 1, 28, eom},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			start := parseScheduleTestDate(t, tc.start)
+			end := parseScheduleTestDate(t, tc.end)
+			maturity := parseScheduleTestDate(t, tc.maturity)
+			periods, err := RegularSchedule(start, maturity, tc.frequency, tc.roll)
+			if err != nil {
+				t.Fatal(err)
+			}
+			period := periods[0]
+			got, err := period.YearFraction(tc.convention, start, end)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want apd.Decimal
+			if _, err := workingContext.Quo(&want, apd.New(int64(tc.days), 0), apd.New(360, 0)); err != nil {
+				t.Fatal(err)
+			}
+			if got.Cmp(&want) != 0 {
+				t.Errorf("year fraction = %s, want %d/360 (%s)", got, tc.days, &want)
+			}
+			if zero, err := period.YearFraction(tc.convention, end, end); err != nil || zero.Sign() != 0 {
+				t.Errorf("equal dates = (%v, %v), want zero", zero, err)
+			}
+			if _, err := period.YearFraction(tc.convention, end, start); err == nil {
+				t.Error("reversed dates succeeded")
+			}
+		})
+	}
+}
+
+func TestYearFractionThirty360RequiresContext(t *testing.T) {
+	start := parseScheduleTestDate(t, "2025-01-31")
+	end := parseScheduleTestDate(t, "2025-02-28")
+	period := CouponPeriod{DateInterval: DateInterval{Start: start, End: end}}
+	for _, convention := range []DayCount{ThirtyU360, ThirtyE360ISDA} {
+		if _, err := YearFraction(convention, start, end); err == nil {
+			t.Errorf("%s without a coupon period succeeded", convention)
+		}
+		if _, err := period.YearFraction(convention, start, end); err == nil {
+			t.Errorf("%s with missing schedule context succeeded", convention)
+		}
+	}
+}
+
+func TestCashFlowsThirtyE360ISDAUsesContractualMaturity(t *testing.T) {
+	start := parseScheduleTestDate(t, "2025-01-31")
+	maturity := parseScheduleTestDate(t, "2025-02-28")
+	calendar := weekdayTestCalendar(t, "2025-01-01", "2025-12-31", maturity)
+	periods, err := RegularSchedule(start, maturity, 1, ScheduleRoll{Convention: EndOfMonth})
+	if err != nil {
+		t.Fatal(err)
+	}
+	periods, err = AdjustPaymentDates(periods, calendar, Following)
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit, err := CashFlows(periods, ThirtyE360ISDA, maturity, apd.New(360, 0), apd.New(1, 0), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(audit.Events) != 2 || audit.Events[0].PaymentDate.String() != "2025-03-03" {
+		t.Fatalf("future events = %+v, want coupon and principal on March 3", audit.Events)
+	}
+	if want := apd.New(28, 0); audit.Events[0].Amount.Cmp(want) != 0 || audit.AccruedAmount.Cmp(want) != 0 {
+		t.Errorf("coupon = %s and accrued = %s, want 28 for both", audit.Events[0].Amount, audit.AccruedAmount)
+	}
+}

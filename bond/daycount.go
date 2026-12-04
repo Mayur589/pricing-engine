@@ -11,15 +11,18 @@ import (
 type DayCount string
 
 const (
-	Act365F    DayCount = "ACT_365F"
-	Act360     DayCount = "ACT_360"
-	ActActISDA DayCount = "ACT_ACT_ISDA"
-	ActActICMA DayCount = "ACT_ACT_ICMA"
+	Act365F        DayCount = "ACT_365F"
+	Act360         DayCount = "ACT_360"
+	ActActISDA     DayCount = "ACT_ACT_ISDA"
+	ActActICMA     DayCount = "ACT_ACT_ICMA"
+	ThirtyU360     DayCount = "THIRTY_U_360"
+	ThirtyE360     DayCount = "THIRTY_E_360"
+	ThirtyE360ISDA DayCount = "THIRTY_E_360_ISDA"
 )
 
 // YearFraction measures the interval from start (inclusive) to end (exclusive)
 // using the supplied day-count convention. Use CouponPeriod.YearFraction for
-// ACT_ACT_ICMA, which needs schedule context.
+// conventions that need schedule context.
 func YearFraction(convention DayCount, start, end Date) (*apd.Decimal, error) {
 	var denominator int
 	switch convention {
@@ -27,10 +30,10 @@ func YearFraction(convention DayCount, start, end Date) (*apd.Decimal, error) {
 		denominator = 365
 	case Act360:
 		denominator = 360
-	case ActActISDA:
-		// Each calendar year supplies its own denominator.
-	case ActActICMA:
-		return nil, fmt.Errorf("ACT_ACT_ICMA requires coupon period context")
+	case ActActISDA, ThirtyE360:
+		// These conventions calculate their own numerators and denominators.
+	case ActActICMA, ThirtyU360, ThirtyE360ISDA:
+		return nil, fmt.Errorf("%s requires coupon period context", convention)
 	default:
 		return nil, fmt.Errorf("unsupported day-count convention %q", convention)
 	}
@@ -42,16 +45,23 @@ func YearFraction(convention DayCount, start, end Date) (*apd.Decimal, error) {
 	if days == 0 {
 		return apd.New(0, 0), nil
 	}
-	if convention == ActActISDA {
+	switch convention {
+	case ActActISDA:
 		return actualActualISDA(start, end)
+	case ThirtyE360:
+		a, b := start.utcMidnight(), end.utcMidnight()
+		return thirty360Fraction(a, b, min(a.Day(), 30), min(b.Day(), 30))
+	default:
+		return dayCountFraction(days, denominator)
 	}
-	return dayCountFraction(days, denominator)
 }
 
-// YearFraction measures an accrual span within the coupon period. For ICMA it
-// uses the period's nominal reference intervals and coupon frequency.
+// YearFraction measures an accrual span using the coupon's schedule context
+// when required by the convention.
 func (p CouponPeriod) YearFraction(convention DayCount, start, end Date) (*apd.Decimal, error) {
-	if convention != ActActICMA {
+	switch convention {
+	case ActActICMA, ThirtyU360, ThirtyE360ISDA:
+	default:
 		return YearFraction(convention, start, end)
 	}
 	if start.Compare(end) > 0 {
@@ -61,8 +71,25 @@ func (p CouponPeriod) YearFraction(convention DayCount, start, end Date) (*apd.D
 		return apd.New(0, 0), nil
 	}
 	if start.Compare(p.Start) < 0 || end.Compare(p.End) > 0 {
-		return nil, fmt.Errorf("ICMA accrual span must be within the coupon period")
+		return nil, fmt.Errorf("%s accrual span must be within the coupon period", convention)
 	}
+	switch convention {
+	case ThirtyU360:
+		if p.rollConvention != EndOfMonth && p.rollConvention != DayOfMonth {
+			return nil, fmt.Errorf("THIRTY_U_360 requires a coupon roll convention")
+		}
+		return thirtyU360(start.utcMidnight(), end.utcMidnight(), p.rollConvention == EndOfMonth)
+	case ThirtyE360ISDA:
+		if p.contractualMaturity == nil || p.contractualMaturity.Compare(p.End) < 0 {
+			return nil, fmt.Errorf("THIRTY_E_360_ISDA requires contractual maturity on or after the coupon end")
+		}
+		return thirtyE360ISDA(start.utcMidnight(), end.utcMidnight(), end == *p.contractualMaturity)
+	default:
+		return p.actualActualICMA(start, end)
+	}
+}
+
+func (p CouponPeriod) actualActualICMA(start, end Date) (*apd.Decimal, error) {
 	if !validCouponFrequency(p.FrequencyMonths) {
 		return nil, fmt.Errorf("unsupported ICMA coupon frequency of %d months", p.FrequencyMonths)
 	}
@@ -71,6 +98,40 @@ func (p CouponPeriod) YearFraction(convention DayCount, start, end Date) (*apd.D
 		return nil, fmt.Errorf("ICMA reference periods must cover the accrual span")
 	}
 	return actualActualICMA(start, end, references, 12/p.FrequencyMonths)
+}
+
+func thirtyU360(start, end time.Time, endOfMonthRoll bool) (*apd.Decimal, error) {
+	startDay, endDay := start.Day(), end.Day()
+	if endOfMonthRoll && start.Month() == time.February && isMonthEnd(start) {
+		if end.Month() == time.February && isMonthEnd(end) {
+			endDay = 30
+		}
+		startDay = 30
+	}
+	if endDay == 31 && startDay >= 30 {
+		endDay = 30
+	}
+	return thirty360Fraction(start, end, min(startDay, 30), endDay)
+}
+
+func thirtyE360ISDA(start, end time.Time, endsAtMaturity bool) (*apd.Decimal, error) {
+	startDay, endDay := start.Day(), end.Day()
+	if isMonthEnd(start) {
+		startDay = 30
+	}
+	if isMonthEnd(end) && !(endsAtMaturity && end.Month() == time.February) {
+		endDay = 30
+	}
+	return thirty360Fraction(start, end, startDay, endDay)
+}
+
+func isMonthEnd(date time.Time) bool {
+	return date.AddDate(0, 0, 1).Day() == 1
+}
+
+func thirty360Fraction(start, end time.Time, startDay, endDay int) (*apd.Decimal, error) {
+	days := 360*(end.Year()-start.Year()) + 30*int(end.Month()-start.Month()) + endDay - startDay
+	return dayCountFraction(days, 360)
 }
 
 func actualActualICMA(start, end Date, references []DateInterval, periodsPerYear int) (*apd.Decimal, error) {

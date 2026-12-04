@@ -51,10 +51,12 @@ type DateInterval struct {
 type CouponPeriod struct {
 	Index int
 	DateInterval
-	FrequencyMonths  int
-	ReferencePeriods []DateInterval
-	paymentDate      *Date
-	detachmentDate   *Date
+	FrequencyMonths     int
+	ReferencePeriods    []DateInterval
+	rollConvention      RollConvention
+	contractualMaturity *Date
+	paymentDate         *Date
+	detachmentDate      *Date
 }
 
 // PaymentDate returns the adjusted date when available, otherwise the period end.
@@ -188,10 +190,12 @@ func GenerateSchedule(accrualStart, maturity Date, frequencyMonths int, roll Sch
 			continue
 		}
 		periods = append(periods, CouponPeriod{
-			Index:            len(periods),
-			DateInterval:     DateInterval{Start: periodStart, End: end},
-			FrequencyMonths:  frequencyMonths,
-			ReferencePeriods: references[firstReference : i+1 : i+1],
+			Index:               len(periods),
+			DateInterval:        DateInterval{Start: periodStart, End: end},
+			FrequencyMonths:     frequencyMonths,
+			ReferencePeriods:    references[firstReference : i+1 : i+1],
+			rollConvention:      roll.Convention,
+			contractualMaturity: &maturity,
 		})
 		periodStart, firstReference = end, i+1
 	}
