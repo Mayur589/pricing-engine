@@ -51,6 +51,7 @@ type DateInterval struct {
 type CouponPeriod struct {
 	Index int
 	DateInterval
+	FrequencyMonths  int
 	ReferencePeriods []DateInterval
 	paymentDate      *Date
 	detachmentDate   *Date
@@ -136,9 +137,7 @@ func GenerateSchedule(accrualStart, maturity Date, frequencyMonths int, roll Sch
 	if accrualStart.Compare(maturity) >= 0 {
 		return nil, fmt.Errorf("accrual start %s must be before maturity %s", accrualStart, maturity)
 	}
-	switch frequencyMonths {
-	case 1, 2, 3, 4, 6, 12:
-	default:
+	if !validCouponFrequency(frequencyMonths) {
 		return nil, fmt.Errorf("unsupported coupon frequency of %d months", frequencyMonths)
 	}
 	switch roll.Convention {
@@ -191,11 +190,16 @@ func GenerateSchedule(accrualStart, maturity Date, frequencyMonths int, roll Sch
 		periods = append(periods, CouponPeriod{
 			Index:            len(periods),
 			DateInterval:     DateInterval{Start: periodStart, End: end},
+			FrequencyMonths:  frequencyMonths,
 			ReferencePeriods: references[firstReference : i+1 : i+1],
 		})
 		periodStart, firstReference = end, i+1
 	}
 	return periods, nil
+}
+
+func validCouponFrequency(months int) bool {
+	return months > 0 && 12%months == 0
 }
 
 func scheduleAnchor(start, maturity Date, stub StubTerms) (Date, error) {

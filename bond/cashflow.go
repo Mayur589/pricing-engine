@@ -95,7 +95,7 @@ func earnedCoupon(period CouponPeriod, settlement Date, dayCount DayCount, openi
 	if settlement.Compare(period.End) > 0 {
 		accrualEnd = period.End
 	}
-	fraction, err := YearFraction(dayCount, period.Start, accrualEnd)
+	fraction, err := period.YearFraction(dayCount, period.Start, accrualEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func FixedCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount, annua
 		if period.Index != i || period.Start.Compare(period.End) >= 0 || (i > 0 && period.Start != periods[i-1].End) {
 			return nil, fmt.Errorf("coupon period %d must have a positive span and follow the schedule order", i)
 		}
-		fraction, err := YearFraction(dayCount, period.Start, period.End)
+		fraction, err := period.YearFraction(dayCount, period.Start, period.End)
 		if err != nil {
 			return nil, fmt.Errorf("coupon period %d: %w", i, err)
 		}

@@ -1,6 +1,7 @@
 package bond
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/cockroachdb/apd/v3"
@@ -79,6 +80,85 @@ func TestYearFractionActualActualISDA(t *testing.T) {
 			}
 			if got.Cmp(want) != 0 {
 				t.Errorf("year fraction = %s, want %s", got.Text('f'), tc.want)
+			}
+		})
+	}
+}
+
+func TestCouponYearFractionActualActualICMA(t *testing.T) {
+	start := parseScheduleTestDate(t, "2023-06-30")
+	maturity := parseScheduleTestDate(t, "2025-02-28")
+	periods, err := GenerateSchedule(start, maturity, 6, ScheduleRoll{Convention: EndOfMonth}, StubTerms{Convention: LongFirst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := periods[0]
+	for _, tc := range []struct {
+		name string
+		end  Date
+		want string
+	}{
+		{"full long first coupon", first.End, "0.668478260869565217391304347826086956521739"},
+		{"partial long first coupon", parseScheduleTestDate(t, "2023-08-31"), "0.168478260869565217391304347826086956521739"},
+		{"equal dates", first.Start, "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := first.YearFraction(ActActICMA, first.Start, tc.end)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, _, err := apd.NewFromString(tc.want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Cmp(want) != 0 {
+				t.Errorf("year fraction = %s, want %s", got.Text('f'), tc.want)
+			}
+		})
+	}
+
+	if len(periods) != 3 || periods[1].Start.DaysUntil(periods[1].End) == periods[2].Start.DaysUntil(periods[2].End) {
+		t.Fatal("fixture needs two regular periods of different day counts")
+	}
+	for _, period := range periods[1:] {
+		got, err := period.YearFraction(ActActICMA, period.Start, period.End)
+		if err != nil || got.Cmp(apd.New(5, -1)) != 0 {
+			t.Errorf("regular coupon %d year fraction = (%v, %v), want 0.5", period.Index, got, err)
+		}
+	}
+}
+
+func TestCouponYearFractionICMARejectsInvalidContext(t *testing.T) {
+	start := parseScheduleTestDate(t, "2023-06-30")
+	maturity := parseScheduleTestDate(t, "2024-02-29")
+	periods, err := GenerateSchedule(start, maturity, 6, ScheduleRoll{Convention: EndOfMonth}, StubTerms{Convention: LongFirst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	period := periods[0]
+	if _, err := YearFraction(ActActICMA, start, maturity); err == nil {
+		t.Error("ICMA calculation without a coupon period succeeded")
+	}
+	if _, err := period.YearFraction(ActActICMA, maturity, start); err == nil {
+		t.Error("ICMA calculation with reversed dates succeeded")
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*CouponPeriod)
+	}{
+		{"missing references", func(p *CouponPeriod) { p.ReferencePeriods = nil }},
+		{"uncovered start", func(p *CouponPeriod) { p.ReferencePeriods = p.ReferencePeriods[1:] }},
+		{"uncovered end", func(p *CouponPeriod) { p.ReferencePeriods = p.ReferencePeriods[:1] }},
+		{"gap", func(p *CouponPeriod) { p.ReferencePeriods[1].Start.dayIndex++ }},
+		{"overlap", func(p *CouponPeriod) { p.ReferencePeriods[1].Start.dayIndex-- }},
+		{"invalid frequency", func(p *CouponPeriod) { p.FrequencyMonths = 5 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invalid := period
+			invalid.ReferencePeriods = slices.Clone(period.ReferencePeriods)
+			tc.change(&invalid)
+			if _, err := invalid.YearFraction(ActActICMA, start, maturity); err == nil {
+				t.Error("ICMA calculation with invalid context succeeded")
 			}
 		})
 	}

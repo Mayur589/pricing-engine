@@ -24,17 +24,21 @@ func TestExCouponEntitlementAndAccruedInterest(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
+		convention       DayCount
 		settlement       string
 		entitled         bool
 		accruedNumerator int64
 		dirtyNumerator   int64
+		denominator      int64
 	}{
-		{"2025-06-26", true, 176 * 6, 365*100 + 181*6},
-		{"2025-06-27", false, -4 * 6, 365 * 100},
+		{Act365F, "2025-06-26", true, 176 * 6, 365*100 + 181*6, 365},
+		{Act365F, "2025-06-27", false, -4 * 6, 365 * 100, 365},
+		{ActActICMA, "2025-06-26", true, 176 * 3, 181 * 103, 181},
+		{ActActICMA, "2025-06-27", false, -4 * 3, 181 * 100, 181},
 	} {
-		t.Run(tc.settlement, func(t *testing.T) {
+		t.Run(string(tc.convention)+"/"+tc.settlement, func(t *testing.T) {
 			settlement := parseScheduleTestDate(t, tc.settlement)
-			result, err := CashFlows(periods, Act365F, settlement, apd.New(100, 0), apd.New(6, -2), nil)
+			result, err := CashFlows(periods, tc.convention, settlement, apd.New(100, 0), apd.New(6, -2), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,16 +52,26 @@ func TestExCouponEntitlementAndAccruedInterest(t *testing.T) {
 			if principal.Type != PrincipalPayment || principal.PaymentDate != payment || !principal.Entitled() || principal.DetachmentDate != nil {
 				t.Errorf("principal = %+v, want entitled principal on %s", principal, payment)
 			}
-			assertExCouponFraction(t, "coupon accrued contribution", coupon.AccruedContribution, tc.accruedNumerator)
+			assertExCouponFraction(t, "coupon accrued contribution", coupon.AccruedContribution, tc.accruedNumerator, tc.denominator)
 			price, err := result.Price(map[Date]*apd.Decimal{payment: apd.New(1, 0)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			assertExCouponFraction(t, "accrued per 100", price.AccruedPer100, tc.accruedNumerator)
-			assertExCouponFraction(t, "dirty per 100", price.DirtyPer100, tc.dirtyNumerator)
-			assertExCouponFraction(t, "clean per 100", price.CleanPer100, tc.dirtyNumerator-tc.accruedNumerator)
+			assertExCouponFraction(t, "accrued per 100", price.AccruedPer100, tc.accruedNumerator, tc.denominator)
+			assertExCouponFraction(t, "dirty per 100", price.DirtyPer100, tc.dirtyNumerator, tc.denominator)
+			assertExCouponFraction(t, "clean per 100", price.CleanPer100, tc.dirtyNumerator-tc.accruedNumerator, tc.denominator)
 		})
 	}
+
+	t.Run("ACT_ACT_ICMA/payment date", func(t *testing.T) {
+		result, err := CashFlows(periods, ActActICMA, payment, apd.New(100, 0), apd.New(6, -2), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Events) != 0 || result.AccruedAmount.Sign() != 0 {
+			t.Errorf("payment date result = %+v, want zero accrued and no future payments", result)
+		}
+	})
 }
 
 func TestExCouponUsesAdjustedPaymentAndSeparateCalendar(t *testing.T) {
@@ -92,10 +106,10 @@ func TestExCouponUsesAdjustedPaymentAndSeparateCalendar(t *testing.T) {
 	}
 }
 
-func assertExCouponFraction(t *testing.T, field string, got *apd.Decimal, numerator int64) {
+func assertExCouponFraction(t *testing.T, field string, got *apd.Decimal, numerator, denominator int64) {
 	t.Helper()
 	var want, difference apd.Decimal
-	if _, err := workingContext.Quo(&want, apd.New(numerator, 0), apd.New(365, 0)); err != nil {
+	if _, err := workingContext.Quo(&want, apd.New(numerator, 0), apd.New(denominator, 0)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := workingContext.Sub(&difference, got, &want); err != nil {
