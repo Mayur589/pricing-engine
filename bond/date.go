@@ -38,5 +38,9 @@ func (d Date) DaysUntil(end Date) int {
 
 // String returns the date in YYYY-MM-DD format.
 func (d Date) String() string {
-	return time.Unix(int64(d.dayIndex)*secondsPerDay, 0).UTC().Format(time.DateOnly)
+	return d.utcMidnight().Format(time.DateOnly)
+}
+
+func (d Date) utcMidnight() time.Time {
+	return time.Unix(int64(d.dayIndex)*secondsPerDay, 0).UTC()
 }

@@ -12,6 +12,61 @@ type RedemptionPrice struct {
 	Per100           *apd.Decimal
 }
 
+// CashFlowPrice is the settlement value of a list of payments and its quote per 100.
+type CashFlowPrice struct {
+	DiscountedAmount *apd.Decimal
+	Per100           *apd.Decimal
+}
+
+// PriceBreakdown shows the dirty price, clean price, and accrued interest in
+// currency and per 100 of outstanding principal.
+type PriceBreakdown struct {
+	DirtyAmount   *apd.Decimal
+	CleanAmount   *apd.Decimal
+	AccruedAmount *apd.Decimal
+	DirtyPer100   *apd.Decimal
+	CleanPer100   *apd.Decimal
+	AccruedPer100 *apd.Decimal
+}
+
+// Price discounts the settlement cash flows using factors keyed by payment date
+// and reports the clean and dirty values at working precision.
+func (result CashFlowResult) Price(factors map[Date]*apd.Decimal) (PriceBreakdown, error) {
+	dirty, err := PriceCashFlows(result.Events, factors, result.OutstandingPrincipal)
+	if err != nil {
+		return PriceBreakdown{}, err
+	}
+	return priceBreakdown(dirty, result.AccruedAmount, result.OutstandingPrincipal)
+}
+
+func priceBreakdown(dirty CashFlowPrice, accruedAmount, outstandingPrincipal *apd.Decimal) (PriceBreakdown, error) {
+	if accruedAmount == nil || accruedAmount.Form != apd.Finite {
+		return PriceBreakdown{}, fmt.Errorf("accrued amount must be finite")
+	}
+	accruedPer100, err := amountPer100(accruedAmount, outstandingPrincipal)
+	if err != nil {
+		return PriceBreakdown{}, err
+	}
+
+	var cleanAmount, cleanPer100 apd.Decimal
+	_, err = workingContext.Sub(&cleanAmount, dirty.DiscountedAmount, accruedAmount)
+	if err := checkDecimalResult("calculate clean amount", &cleanAmount, err); err != nil {
+		return PriceBreakdown{}, err
+	}
+	_, err = workingContext.Sub(&cleanPer100, dirty.Per100, accruedPer100)
+	if err := checkDecimalResult("calculate clean quote per 100", &cleanPer100, err); err != nil {
+		return PriceBreakdown{}, err
+	}
+	return PriceBreakdown{
+		DirtyAmount:   dirty.DiscountedAmount,
+		CleanAmount:   &cleanAmount,
+		AccruedAmount: new(apd.Decimal).Set(accruedAmount),
+		DirtyPer100:   dirty.Per100,
+		CleanPer100:   &cleanPer100,
+		AccruedPer100: accruedPer100,
+	}, nil
+}
+
 // PriceRedemption discounts a positive redemption cash amount using a
 // settlement-relative discount factor and quotes it per 100 of outstanding principal.
 func PriceRedemption(redemptionAmount, discountFactor, outstandingPrincipal *apd.Decimal) (RedemptionPrice, error) {
@@ -19,15 +74,56 @@ func PriceRedemption(redemptionAmount, discountFactor, outstandingPrincipal *apd
 		return RedemptionPrice{}, fmt.Errorf("redemption amount must be finite and positive")
 	}
 
-	discounted, err := discountPayment(redemptionAmount, discountFactor)
-	if err != nil {
-		return RedemptionPrice{}, err
+	price, err := pricePayments([]CashFlow{{Amount: redemptionAmount}}, outstandingPrincipal, func(Date) (*apd.Decimal, error) {
+		return discountFactor, nil
+	})
+	return RedemptionPrice(price), err
+}
+
+// PriceCashFlows values entitled payments in the supplied order using settlement-
+// relative factors keyed by payment date. Payments on the same date share a factor.
+func PriceCashFlows(payments []CashFlow, factors map[Date]*apd.Decimal, outstandingPrincipal *apd.Decimal) (CashFlowPrice, error) {
+	return pricePayments(payments, outstandingPrincipal, func(date Date) (*apd.Decimal, error) {
+		factor, ok := factors[date]
+		if !ok {
+			return nil, fmt.Errorf("missing discount factor for payment date %s", date)
+		}
+		return factor, nil
+	})
+}
+
+func pricePayments(payments []CashFlow, outstandingPrincipal *apd.Decimal, factorFor func(Date) (*apd.Decimal, error)) (CashFlowPrice, error) {
+	var total *apd.Decimal
+	for _, payment := range payments {
+		if !payment.Entitled() {
+			continue
+		}
+		factor, err := factorFor(payment.PaymentDate)
+		if err != nil {
+			return CashFlowPrice{}, err
+		}
+		discounted, err := discountPayment(payment.Amount, factor)
+		if err != nil {
+			return CashFlowPrice{}, err
+		}
+		if total == nil {
+			total = discounted
+			continue
+		}
+		_, err = workingContext.Add(total, total, discounted)
+		if err := checkDecimalResult("sum discounted payments", total, err); err != nil {
+			return CashFlowPrice{}, err
+		}
 	}
-	quote, err := amountPer100(discounted, outstandingPrincipal)
-	if err != nil {
-		return RedemptionPrice{}, err
+	if total == nil {
+		return CashFlowPrice{}, fmt.Errorf("NO_REMAINING_CASH_FLOWS: expected at least one payment")
 	}
-	return RedemptionPrice{DiscountedAmount: discounted, Per100: quote}, nil
+
+	quote, err := amountPer100(total, outstandingPrincipal)
+	if err != nil {
+		return CashFlowPrice{}, err
+	}
+	return CashFlowPrice{DiscountedAmount: total, Per100: quote}, nil
 }
 
 func discountPayment(amount, factor *apd.Decimal) (*apd.Decimal, error) {
@@ -40,7 +136,7 @@ func discountPayment(amount, factor *apd.Decimal) (*apd.Decimal, error) {
 
 	var discounted apd.Decimal
 	_, err := workingContext.Mul(&discounted, amount, factor)
-	if err := checkPriceArithmetic("discount payment", &discounted, err); err != nil {
+	if err := checkDecimalResult("discount payment", &discounted, err); err != nil {
 		return nil, err
 	}
 	return &discounted, nil
@@ -53,22 +149,12 @@ func amountPer100(amount, outstandingPrincipal *apd.Decimal) (*apd.Decimal, erro
 
 	var quote apd.Decimal
 	_, err := workingContext.Mul(&quote, amount, apd.New(100, 0))
-	if err := checkPriceArithmetic("scale amount per 100", &quote, err); err != nil {
+	if err := checkDecimalResult("scale amount per 100", &quote, err); err != nil {
 		return nil, err
 	}
 	_, err = workingContext.Quo(&quote, &quote, outstandingPrincipal)
-	if err := checkPriceArithmetic("divide by outstanding principal", &quote, err); err != nil {
+	if err := checkDecimalResult("divide by outstanding principal", &quote, err); err != nil {
 		return nil, err
 	}
 	return &quote, nil
-}
-
-func checkPriceArithmetic(operation string, result *apd.Decimal, err error) error {
-	if err != nil {
-		return fmt.Errorf("NUMERIC_RANGE: %s: %w", operation, err)
-	}
-	if result.Form != apd.Finite {
-		return fmt.Errorf("NUMERIC_RANGE: %s produced a non-finite result", operation)
-	}
-	return nil
 }

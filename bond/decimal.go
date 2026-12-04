@@ -2,6 +2,7 @@ package bond
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 
 	"github.com/cockroachdb/apd/v3"
@@ -15,6 +16,16 @@ var workingContext = apd.Context{
 	MinExponent: apd.MinExponent,
 	Traps:       apd.DefaultTraps,
 	Rounding:    apd.RoundHalfEven,
+}
+
+func checkDecimalResult(operation string, result *apd.Decimal, err error) error {
+	if err != nil {
+		return fmt.Errorf("NUMERIC_RANGE: %s: %w", operation, err)
+	}
+	if result.Form != apd.Finite {
+		return fmt.Errorf("NUMERIC_RANGE: %s produced a non-finite result", operation)
+	}
+	return nil
 }
 
 // ParseDecimal parses a plain base-10 number with up to 18 digits on each
