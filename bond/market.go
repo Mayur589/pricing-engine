@@ -3,6 +3,7 @@ package bond
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/cockroachdb/apd/v3"
@@ -190,6 +191,63 @@ func (snapshot *MarketSnapshot) Curve(id string) (Curve, bool) {
 		return Curve{}, false
 	}
 	return cloneCurve(curve), true
+}
+
+// DiscountFactor returns a factor from the valuation date to date. It uses
+// log-linear interpolation between consecutive nodes and requires curve coverage.
+func (snapshot *MarketSnapshot) DiscountFactor(curveID string, date Date) (*apd.Decimal, error) {
+	if snapshot == nil {
+		return nil, fmt.Errorf("MISSING_MARKET: a market snapshot is required")
+	}
+	curve, found := snapshot.curves[curveID]
+	if !found {
+		return nil, fmt.Errorf("MISSING_CURVE: curve %q is absent from snapshot %q", curveID, snapshot.id)
+	}
+	nodes := curve.Nodes
+	i, exact := slices.BinarySearchFunc(nodes, date, func(node CurveNode, target Date) int {
+		return node.Date.Compare(target)
+	})
+	if exact {
+		return new(apd.Decimal).Set(nodes[i].DiscountFactor), nil
+	}
+	if i == 0 || i == len(nodes) {
+		return nil, fmt.Errorf("CURVE_OUT_OF_RANGE: %s is outside curve %q coverage (%s through %s)", date, curveID, nodes[0].Date, nodes[len(nodes)-1].Date)
+	}
+	return interpolateDiscountFactor(nodes[i-1], nodes[i], date)
+}
+
+func interpolateDiscountFactor(left, right CurveNode, date Date) (*apd.Decimal, error) {
+	if left.DiscountFactor.Cmp(right.DiscountFactor) == 0 {
+		return new(apd.Decimal).Set(left.DiscountFactor), nil
+	}
+	weight, err := dayCountFraction(left.Date.DaysUntil(date), left.Date.DaysUntil(right.Date))
+	if err != nil {
+		return nil, err
+	}
+	logLeft, err := decimalLn(left.DiscountFactor)
+	if err != nil {
+		return nil, err
+	}
+	logRight, err := decimalLn(right.DiscountFactor)
+	if err != nil {
+		return nil, err
+	}
+
+	// Interpolate the logarithm as logLeft + weight × (logRight - logLeft).
+	var logFactor apd.Decimal
+	_, err = workingContext.Sub(&logFactor, logRight, logLeft)
+	if err := checkDecimalResult("calculate curve log-factor difference", &logFactor, err); err != nil {
+		return nil, err
+	}
+	_, err = workingContext.Mul(&logFactor, &logFactor, weight)
+	if err := checkDecimalResult("weight curve log-factor difference", &logFactor, err); err != nil {
+		return nil, err
+	}
+	_, err = workingContext.Add(&logFactor, logLeft, &logFactor)
+	if err := checkDecimalResult("interpolate curve log factor", &logFactor, err); err != nil {
+		return nil, err
+	}
+	return decimalExp(&logFactor)
 }
 
 // Index returns the named index definition.

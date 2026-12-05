@@ -44,3 +44,22 @@ func TestDecimalWorkingContext(t *testing.T) {
 		t.Errorf("1 / 3 = %s (%v, %v), want %s and inexact", got, condition, err, want)
 	}
 }
+
+func TestDecimalLnAndExpBoundaries(t *testing.T) {
+	zero, err := decimalLn(apd.New(1, 0))
+	if err != nil || zero.Sign() != 0 {
+		t.Fatalf("ln(1) = (%v, %v), want 0", zero, err)
+	}
+	one, err := decimalExp(zero)
+	if err != nil || one.Cmp(apd.New(1, 0)) != 0 {
+		t.Errorf("exp(0) = (%v, %v), want 1", one, err)
+	}
+	if _, err := decimalLn(zero); err == nil {
+		t.Error("ln(0) succeeded")
+	}
+	for _, input := range []int64{-1025, 1025} {
+		if _, err := decimalExp(apd.New(input, 0)); err == nil {
+			t.Errorf("exp(%d) exceeded the argument limit", input)
+		}
+	}
+}

@@ -89,6 +89,77 @@ func TestMarketSnapshotRejectsInvalidData(t *testing.T) {
 	}
 }
 
+func TestMarketSnapshotDiscountFactorInterpolation(t *testing.T) {
+	left := parseScheduleTestDate(t, "2024-02-28")
+	right := parseScheduleTestDate(t, "2024-03-03")
+	for _, tc := range []struct {
+		name, date string
+		end, want  *apd.Decimal
+	}{
+		{"midpoint", "2024-03-01", apd.New(81, -2), apd.New(90, -2)},
+		{"quarter through leap-day bracket", "2024-02-29", apd.New(625, -4), apd.New(5, -1)},
+		{"increasing factors", "2024-03-01", apd.New(4, 0), apd.New(2, 0)},
+		{"flat factors", "2024-03-01", apd.New(1, 0), apd.New(1, 0)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot, err := NewMarketSnapshot(MarketSnapshotInput{
+				SnapshotID:    "curve-snapshot",
+				ValuationDate: left,
+				AsOf:          left.utcMidnight(),
+				Curves: []Curve{{
+					CurveID: "usd", Currency: "USD",
+					Nodes: []CurveNode{{left, apd.New(1, 0)}, {right, tc.end}},
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			factor, err := snapshot.DiscountFactor("usd", parseScheduleTestDate(t, tc.date))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var difference apd.Decimal
+			if _, err := workingContext.Sub(&difference, factor, tc.want); err != nil {
+				t.Fatal(err)
+			}
+			if difference.Abs(&difference).Cmp(apd.New(1, -39)) > 0 {
+				t.Errorf("discount factor = %s, want %s", factor, tc.want)
+			}
+		})
+	}
+}
+
+func TestMarketSnapshotDiscountFactorExactAndCoverage(t *testing.T) {
+	input := marketTestInput(t)
+	nodes := input.Curves[0].Nodes
+	// Distinct trailing zeros make it possible to check the exact stored scale.
+	nodes[1].DiscountFactor = apd.New(9500, -4)
+	snapshot, err := NewMarketSnapshot(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range nodes {
+		factor, err := snapshot.DiscountFactor("usd.projection", node.Date)
+		if err != nil || factor.Text('f') != node.DiscountFactor.Text('f') {
+			t.Fatalf("factor at %s = (%v, %v), want %s", node.Date, factor, err, node.DiscountFactor)
+		}
+		factor.SetInt64(9)
+		again, err := snapshot.DiscountFactor("usd.projection", node.Date)
+		if err != nil || again.Cmp(node.DiscountFactor) != 0 {
+			t.Errorf("factor at %s after mutation = (%v, %v), want %s", node.Date, again, err, node.DiscountFactor)
+		}
+	}
+	for _, input := range []string{"2025-01-01", "2027-01-03"} {
+		_, err := snapshot.DiscountFactor("usd.projection", parseScheduleTestDate(t, input))
+		if err == nil || !strings.HasPrefix(err.Error(), "CURVE_OUT_OF_RANGE:") {
+			t.Errorf("lookup on %s returned %v, want CURVE_OUT_OF_RANGE", input, err)
+		}
+	}
+	if _, err := snapshot.DiscountFactor("missing", input.ValuationDate); err == nil || !strings.HasPrefix(err.Error(), "MISSING_CURVE:") {
+		t.Errorf("unknown curve returned %v, want MISSING_CURVE", err)
+	}
+}
+
 func marketTestInput(t *testing.T) MarketSnapshotInput {
 	t.Helper()
 	valuation := parseScheduleTestDate(t, "2025-01-02")
