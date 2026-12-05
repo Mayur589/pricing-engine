@@ -29,6 +29,7 @@ type PriceBreakdown struct {
 	DirtyPer100          *apd.Decimal
 	CleanPer100          *apd.Decimal
 	AccruedPer100        *apd.Decimal
+	CurveRisk            *CurveRisk // Set by PriceCurve when risk is requested.
 }
 
 // Price discounts the settlement cash flows using factors keyed by payment date
@@ -43,10 +44,7 @@ func (result CashFlowResult) Price(factors map[Date]*apd.Decimal) (PriceBreakdow
 
 func (result CashFlowResult) priceBreakdown(dirty CashFlowPrice) (PriceBreakdown, error) {
 	accruedAmount, outstandingPrincipal := result.AccruedAmount, result.OutstandingPrincipal
-	if accruedAmount == nil || accruedAmount.Form != apd.Finite {
-		return PriceBreakdown{}, fmt.Errorf("accrued amount must be finite")
-	}
-	accruedPer100, err := amountPer100(accruedAmount, outstandingPrincipal)
+	accruedPer100, err := result.accruedPer100()
 	if err != nil {
 		return PriceBreakdown{}, err
 	}
@@ -70,6 +68,13 @@ func (result CashFlowResult) priceBreakdown(dirty CashFlowPrice) (PriceBreakdown
 		CleanPer100:          &cleanPer100,
 		AccruedPer100:        accruedPer100,
 	}, nil
+}
+
+func (result CashFlowResult) accruedPer100() (*apd.Decimal, error) {
+	if result.AccruedAmount == nil || result.AccruedAmount.Form != apd.Finite {
+		return nil, fmt.Errorf("accrued amount must be finite")
+	}
+	return amountPer100(result.AccruedAmount, result.OutstandingPrincipal)
 }
 
 // PriceRedemption discounts a positive redemption cash amount using a

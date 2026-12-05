@@ -14,6 +14,7 @@ type CurvePriceOptions struct {
 	DiscountCurveID   string
 	SettlementCurveID string
 	Spread            *apd.Decimal
+	IncludeRisk       bool
 }
 
 // PriceCurve prices resolved buyer cash flows using one market snapshot.
@@ -45,9 +46,34 @@ func (result CashFlowResult) PriceCurve(snapshot *MarketSnapshot, options CurveP
 			return PriceBreakdown{}, fmt.Errorf("CURRENCY_MISMATCH: curve %q uses %s, bond uses %s", curve.CurveID, curve.Currency, options.Currency)
 		}
 	}
+	priceAt := func(spread *apd.Decimal) (CashFlowPrice, error) {
+		return result.curveDirtyPrice(issuer, settlementCurve, spread)
+	}
+	dirty, err := priceAt(spread)
+	if err != nil {
+		return PriceBreakdown{}, err
+	}
+	price, err := result.priceBreakdown(dirty)
+	if err != nil {
+		return PriceBreakdown{}, err
+	}
+	if options.IncludeRisk {
+		dv01, err := bumpedDV01(spread, priceAt)
+		if err != nil {
+			return PriceBreakdown{}, err
+		}
+		price.CurveRisk, err = curveRiskAtPrice(price.DirtyPer100, dv01)
+		if err != nil {
+			return PriceBreakdown{}, err
+		}
+	}
+	return price, nil
+}
 
+func (result CashFlowResult) curveDirtyPrice(issuer, settlementCurve Curve, spread *apd.Decimal) (CashFlowPrice, error) {
+	settlement := result.SettlementDate
 	var settlementFactor *apd.Decimal
-	dirty, err := pricePayments(result.Events, result.OutstandingPrincipal, func(paymentDate Date) (*apd.Decimal, error) {
+	return pricePayments(result.Events, result.OutstandingPrincipal, func(paymentDate Date) (*apd.Decimal, error) {
 		days := settlement.DaysUntil(paymentDate)
 		if days <= 0 {
 			return nil, fmt.Errorf("INVALID_SETTLEMENT: payment %s must be after settlement %s", paymentDate, settlement)
@@ -66,10 +92,6 @@ func (result CashFlowResult) PriceCurve(snapshot *MarketSnapshot, options CurveP
 		}
 		return curveSettlementFactor(issuerFactor, settlementFactor, days, spread)
 	})
-	if err != nil {
-		return PriceBreakdown{}, err
-	}
-	return result.priceBreakdown(dirty)
 }
 
 func curveSettlementFactor(issuerFactor, settlementFactor *apd.Decimal, days int, spread *apd.Decimal) (*apd.Decimal, error) {

@@ -17,6 +17,7 @@ type YieldPriceOptions struct {
 	AnnualYield      *apd.Decimal
 	Convention       YieldConvention
 	CompoundsPerYear int
+	IncludeRisk      bool
 }
 
 // YieldPrice includes the settlement price and the yield inputs used to obtain it.
@@ -25,23 +26,20 @@ type YieldPrice struct {
 	AnnualYield      *apd.Decimal
 	Convention       YieldConvention
 	CompoundsPerYear int
+	YieldDV01        *DV01 // Set when risk is requested.
 }
 
 // PriceYield prices the buyer's resolved cash flows using a supplied yield.
 func (result CashFlowResult) PriceYield(options YieldPriceOptions) (YieldPrice, error) {
-	if options.Convention != PeriodicAct365F {
-		return YieldPrice{}, fmt.Errorf("INVALID_REQUEST: unsupported yield convention %q", options.Convention)
-	}
-	switch options.CompoundsPerYear {
-	case 1, 2, 4, 12:
-	default:
-		return YieldPrice{}, fmt.Errorf("INVALID_REQUEST: yield compounding frequency must be 1, 2, 4, or 12")
+	if err := validateYieldConvention(options.Convention, options.CompoundsPerYear); err != nil {
+		return YieldPrice{}, err
 	}
 	yield := options.AnnualYield
 	if yield == nil || yield.Form != apd.Finite {
 		return YieldPrice{}, fmt.Errorf("INVALID_REQUEST: annual yield must be finite")
 	}
-	if yield.Cmp(apd.New(-95, -2)) < 0 || yield.Cmp(apd.New(3, 0)) > 0 {
+	minimum, maximum := annualYieldBounds()
+	if yield.Cmp(minimum) < 0 || yield.Cmp(maximum) > 0 {
 		return YieldPrice{}, fmt.Errorf("YIELD_OUT_OF_RANGE: annual yield must be between -0.95 and 3.00")
 	}
 	settlement := result.SettlementDate
@@ -50,17 +48,10 @@ func (result CashFlowResult) PriceYield(options YieldPriceOptions) (YieldPrice, 
 	}
 
 	compounding := apd.New(int64(options.CompoundsPerYear), 0)
-	logBase, err := yieldLogBase(yield, compounding)
-	if err != nil {
-		return YieldPrice{}, err
+	priceAt := func(annualYield *apd.Decimal) (CashFlowPrice, error) {
+		return result.yieldDirtyPrice(annualYield, compounding)
 	}
-	dirty, err := pricePayments(result.Events, result.OutstandingPrincipal, func(date Date) (*apd.Decimal, error) {
-		days := settlement.DaysUntil(date)
-		if days <= 0 {
-			return nil, fmt.Errorf("INVALID_SETTLEMENT: payment %s must be after settlement %s", date, settlement)
-		}
-		return yieldDiscountFactor(days, compounding, logBase)
-	})
+	dirty, err := priceAt(yield)
 	if err != nil {
 		return YieldPrice{}, err
 	}
@@ -68,12 +59,50 @@ func (result CashFlowResult) PriceYield(options YieldPriceOptions) (YieldPrice, 
 	if err != nil {
 		return YieldPrice{}, err
 	}
-	return YieldPrice{
+	priced := YieldPrice{
 		PriceBreakdown:   price,
 		AnnualYield:      new(apd.Decimal).Set(yield),
 		Convention:       options.Convention,
 		CompoundsPerYear: options.CompoundsPerYear,
-	}, nil
+	}
+	if options.IncludeRisk {
+		dv01, err := bumpedDV01(yield, priceAt)
+		if err != nil {
+			return YieldPrice{}, err
+		}
+		priced.YieldDV01 = &dv01
+	}
+	return priced, nil
+}
+
+func (result CashFlowResult) yieldDirtyPrice(annualYield, compounding *apd.Decimal) (CashFlowPrice, error) {
+	logBase, err := yieldLogBase(annualYield, compounding)
+	if err != nil {
+		return CashFlowPrice{}, err
+	}
+	return pricePayments(result.Events, result.OutstandingPrincipal, func(date Date) (*apd.Decimal, error) {
+		days := result.SettlementDate.DaysUntil(date)
+		if days <= 0 {
+			return nil, fmt.Errorf("INVALID_SETTLEMENT: payment %s must be after settlement %s", date, result.SettlementDate)
+		}
+		return yieldDiscountFactor(days, compounding, logBase)
+	})
+}
+
+func validateYieldConvention(convention YieldConvention, compoundsPerYear int) error {
+	if convention != PeriodicAct365F {
+		return fmt.Errorf("INVALID_REQUEST: unsupported yield convention %q", convention)
+	}
+	switch compoundsPerYear {
+	case 1, 2, 4, 12:
+		return nil
+	default:
+		return fmt.Errorf("INVALID_REQUEST: yield compounding frequency must be 1, 2, 4, or 12")
+	}
+}
+
+func annualYieldBounds() (minimum, maximum *apd.Decimal) {
+	return apd.New(-95, -2), apd.New(3, 0)
 }
 
 func yieldLogBase(annualYield, compounding *apd.Decimal) (*apd.Decimal, error) {

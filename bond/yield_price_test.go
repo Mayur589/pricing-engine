@@ -23,7 +23,7 @@ func TestPriceYieldTwoYearBond(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			yield := apd.New(tc.yieldPct, -2)
-			price, err := result.PriceYield(YieldPriceOptions{yield, PeriodicAct365F, tc.compounding})
+			price, err := result.PriceYield(YieldPriceOptions{AnnualYield: yield, Convention: PeriodicAct365F, CompoundsPerYear: tc.compounding})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -40,7 +40,7 @@ func TestPriceYieldTwoYearBond(t *testing.T) {
 
 func TestPriceYieldUsesSettlementDaysAndAccruedInterest(t *testing.T) {
 	result := yieldTestCashFlows(t, "2025-05-28")
-	price, err := result.PriceYield(YieldPriceOptions{apd.New(5, -2), PeriodicAct365F, 1})
+	price, err := result.PriceYield(YieldPriceOptions{AnnualYield: apd.New(5, -2), Convention: PeriodicAct365F, CompoundsPerYear: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,11 +58,11 @@ func TestPriceYieldValidatesInputs(t *testing.T) {
 		name, want string
 		options    YieldPriceOptions
 	}{
-		{"missing yield", "INVALID_REQUEST", YieldPriceOptions{nil, PeriodicAct365F, 1}},
-		{"unsupported convention", "INVALID_REQUEST", YieldPriceOptions{apd.New(5, -2), "", 1}},
-		{"unsupported compounding", "INVALID_REQUEST", YieldPriceOptions{apd.New(5, -2), PeriodicAct365F, 3}},
-		{"below range", "YIELD_OUT_OF_RANGE", YieldPriceOptions{apd.New(-96, -2), PeriodicAct365F, 1}},
-		{"above range", "YIELD_OUT_OF_RANGE", YieldPriceOptions{apd.New(301, -2), PeriodicAct365F, 1}},
+		{"missing yield", "INVALID_REQUEST", YieldPriceOptions{Convention: PeriodicAct365F, CompoundsPerYear: 1}},
+		{"unsupported convention", "INVALID_REQUEST", YieldPriceOptions{AnnualYield: apd.New(5, -2), CompoundsPerYear: 1}},
+		{"unsupported compounding", "INVALID_REQUEST", YieldPriceOptions{AnnualYield: apd.New(5, -2), Convention: PeriodicAct365F, CompoundsPerYear: 3}},
+		{"below range", "YIELD_OUT_OF_RANGE", YieldPriceOptions{AnnualYield: apd.New(-96, -2), Convention: PeriodicAct365F, CompoundsPerYear: 1}},
+		{"above range", "YIELD_OUT_OF_RANGE", YieldPriceOptions{AnnualYield: apd.New(301, -2), Convention: PeriodicAct365F, CompoundsPerYear: 1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := result.PriceYield(tc.options); err == nil || !strings.HasPrefix(err.Error(), tc.want+":") {
@@ -71,7 +71,7 @@ func TestPriceYieldValidatesInputs(t *testing.T) {
 		})
 	}
 	for _, yield := range []*apd.Decimal{apd.New(-95, -2), apd.New(3, 0)} {
-		if _, err := result.PriceYield(YieldPriceOptions{yield, PeriodicAct365F, 1}); err != nil {
+		if _, err := result.PriceYield(YieldPriceOptions{AnnualYield: yield, Convention: PeriodicAct365F, CompoundsPerYear: 1}); err != nil {
 			t.Errorf("yield endpoint %s failed: %v", yield, err)
 		}
 	}
@@ -82,7 +82,7 @@ func TestPriceYieldValidatesInputs(t *testing.T) {
 		{"2027-01-04", "NO_REMAINING_CASH_FLOWS"},
 	} {
 		result := yieldTestCashFlows(t, tc.settlement)
-		if _, err := result.PriceYield(YieldPriceOptions{apd.New(5, -2), PeriodicAct365F, 1}); err == nil || !strings.HasPrefix(err.Error(), tc.want+":") {
+		if _, err := result.PriceYield(YieldPriceOptions{AnnualYield: apd.New(5, -2), Convention: PeriodicAct365F, CompoundsPerYear: 1}); err == nil || !strings.HasPrefix(err.Error(), tc.want+":") {
 			t.Errorf("settlement %s returned %v, want %s", tc.settlement, err, tc.want)
 		}
 	}
