@@ -196,13 +196,25 @@ func (snapshot *MarketSnapshot) Curve(id string) (Curve, bool) {
 // DiscountFactor returns a factor from the valuation date to date. It uses
 // log-linear interpolation between consecutive nodes and requires curve coverage.
 func (snapshot *MarketSnapshot) DiscountFactor(curveID string, date Date) (*apd.Decimal, error) {
+	curve, err := snapshot.requireCurve(curveID)
+	if err != nil {
+		return nil, err
+	}
+	return curve.discountFactor(date)
+}
+
+func (snapshot *MarketSnapshot) requireCurve(curveID string) (Curve, error) {
 	if snapshot == nil {
-		return nil, fmt.Errorf("MISSING_MARKET: a market snapshot is required")
+		return Curve{}, fmt.Errorf("MISSING_MARKET: a market snapshot is required")
 	}
 	curve, found := snapshot.curves[curveID]
 	if !found {
-		return nil, fmt.Errorf("MISSING_CURVE: curve %q is absent from snapshot %q", curveID, snapshot.id)
+		return Curve{}, fmt.Errorf("MISSING_CURVE: curve %q is absent from snapshot %q", curveID, snapshot.id)
 	}
+	return curve, nil
+}
+
+func (curve Curve) discountFactor(date Date) (*apd.Decimal, error) {
 	nodes := curve.Nodes
 	i, exact := slices.BinarySearchFunc(nodes, date, func(node CurveNode, target Date) int {
 		return node.Date.Compare(target)
@@ -211,7 +223,7 @@ func (snapshot *MarketSnapshot) DiscountFactor(curveID string, date Date) (*apd.
 		return new(apd.Decimal).Set(nodes[i].DiscountFactor), nil
 	}
 	if i == 0 || i == len(nodes) {
-		return nil, fmt.Errorf("CURVE_OUT_OF_RANGE: %s is outside curve %q coverage (%s through %s)", date, curveID, nodes[0].Date, nodes[len(nodes)-1].Date)
+		return nil, fmt.Errorf("CURVE_OUT_OF_RANGE: %s is outside curve %q coverage (%s through %s)", date, curve.CurveID, nodes[0].Date, nodes[len(nodes)-1].Date)
 	}
 	return interpolateDiscountFactor(nodes[i-1], nodes[i], date)
 }

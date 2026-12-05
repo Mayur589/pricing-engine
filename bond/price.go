@@ -21,12 +21,14 @@ type CashFlowPrice struct {
 // PriceBreakdown shows the dirty price, clean price, and accrued interest in
 // currency and per 100 of outstanding principal.
 type PriceBreakdown struct {
-	DirtyAmount   *apd.Decimal
-	CleanAmount   *apd.Decimal
-	AccruedAmount *apd.Decimal
-	DirtyPer100   *apd.Decimal
-	CleanPer100   *apd.Decimal
-	AccruedPer100 *apd.Decimal
+	SettlementDate       Date
+	OutstandingPrincipal *apd.Decimal
+	DirtyAmount          *apd.Decimal
+	CleanAmount          *apd.Decimal
+	AccruedAmount        *apd.Decimal
+	DirtyPer100          *apd.Decimal
+	CleanPer100          *apd.Decimal
+	AccruedPer100        *apd.Decimal
 }
 
 // Price discounts the settlement cash flows using factors keyed by payment date
@@ -36,10 +38,11 @@ func (result CashFlowResult) Price(factors map[Date]*apd.Decimal) (PriceBreakdow
 	if err != nil {
 		return PriceBreakdown{}, err
 	}
-	return priceBreakdown(dirty, result.AccruedAmount, result.OutstandingPrincipal)
+	return result.priceBreakdown(dirty)
 }
 
-func priceBreakdown(dirty CashFlowPrice, accruedAmount, outstandingPrincipal *apd.Decimal) (PriceBreakdown, error) {
+func (result CashFlowResult) priceBreakdown(dirty CashFlowPrice) (PriceBreakdown, error) {
+	accruedAmount, outstandingPrincipal := result.AccruedAmount, result.OutstandingPrincipal
 	if accruedAmount == nil || accruedAmount.Form != apd.Finite {
 		return PriceBreakdown{}, fmt.Errorf("accrued amount must be finite")
 	}
@@ -58,12 +61,14 @@ func priceBreakdown(dirty CashFlowPrice, accruedAmount, outstandingPrincipal *ap
 		return PriceBreakdown{}, err
 	}
 	return PriceBreakdown{
-		DirtyAmount:   dirty.DiscountedAmount,
-		CleanAmount:   &cleanAmount,
-		AccruedAmount: new(apd.Decimal).Set(accruedAmount),
-		DirtyPer100:   dirty.Per100,
-		CleanPer100:   &cleanPer100,
-		AccruedPer100: accruedPer100,
+		SettlementDate:       result.SettlementDate,
+		OutstandingPrincipal: new(apd.Decimal).Set(outstandingPrincipal),
+		DirtyAmount:          dirty.DiscountedAmount,
+		CleanAmount:          &cleanAmount,
+		AccruedAmount:        new(apd.Decimal).Set(accruedAmount),
+		DirtyPer100:          dirty.Per100,
+		CleanPer100:          &cleanPer100,
+		AccruedPer100:        accruedPer100,
 	}, nil
 }
 
