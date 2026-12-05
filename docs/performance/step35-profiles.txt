@@ -1,0 +1,179 @@
+Warm zero-spread kernel — CPU
+File: kernel.test
+Type: cpu
+Time: 2026-12-05 16:03:14 IST
+Duration: 16.60s, Total samples = 52.80s (318.02%)
+Showing nodes accounting for 19.93s, 37.75% of 52.80s total
+Dropped 349 nodes (cum <= 0.26s)
+Showing top 38 nodes out of 143
+      flat  flat%   sum%        cum   cum%
+     0.01s 0.019% 0.019%     32.75s 62.03%  runtime.systemstack
+         0     0% 0.019%     24.46s 46.33%  runtime.lock (partial-inline)
+     0.05s 0.095%  0.11%     24.46s 46.33%  runtime.lock2
+         0     0%  0.11%     24.46s 46.33%  runtime.lockWithRank (inline)
+         0     0%  0.11%     19.62s 37.16%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve
+         0     0%  0.11%     19.62s 37.16%  github.com/Mayur589/pricing-engine/bond_test.BenchmarkPricing.func7
+         0     0%  0.11%     19.62s 37.16%  github.com/Mayur589/pricing-engine/bond_test.BenchmarkPricing.func9.1
+         0     0%  0.11%     19.62s 37.16%  testing.(*B).RunParallel.func1
+         0     0%  0.11%     19.54s 37.01%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve.func1 (inline)
+         0     0%  0.11%     19.54s 37.01%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice
+     0.01s 0.019%  0.13%     19.54s 37.01%  github.com/Mayur589/pricing-engine/bond.pricePayments
+    19.04s 36.06% 36.19%     19.04s 36.06%  runtime.usleep
+         0     0% 36.19%        19s 35.98%  runtime.osyield (inline)
+         0     0% 36.19%     18.85s 35.70%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice.func1
+         0     0% 36.19%     18.31s 34.68%  github.com/Mayur589/pricing-engine/bond.Curve.discountFactor
+         0     0% 36.19%     18.22s 34.51%  github.com/Mayur589/pricing-engine/bond.interpolateDiscountFactor
+         0     0% 36.19%     15.21s 28.81%  github.com/cockroachdb/apd/v3.(*Context).Exp
+         0     0% 36.19%     14.91s 28.24%  runtime.(*mheap).freeSpan.func1
+         0     0% 36.19%     13.95s 26.42%  github.com/Mayur589/pricing-engine/bond.decimalLn
+         0     0% 36.19%     13.92s 26.36%  github.com/cockroachdb/apd/v3.(*Context).Ln
+         0     0% 36.19%     11.08s 20.98%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Exp
+         0     0% 36.19%      9.21s 17.44%  runtime.(*mheap).alloc.func1
+         0     0% 36.19%      9.14s 17.31%  runtime.(*mheap).allocSpan
+         0     0% 36.19%      8.80s 16.67%  github.com/cockroachdb/apd/v3.(*Context).round (inline)
+     0.11s  0.21% 36.40%      8.80s 16.67%  github.com/cockroachdb/apd/v3.Rounder.Round
+     0.02s 0.038% 36.44%      7.67s 14.53%  github.com/cockroachdb/apd/v3.(*Context).Mul
+     0.05s 0.095% 36.53%      7.51s 14.22%  github.com/cockroachdb/apd/v3.(*BigInt).QuoRem
+     0.01s 0.019% 36.55%      7.32s 13.86%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Mul
+     0.07s  0.13% 36.69%      6.76s 12.80%  github.com/cockroachdb/apd/v3.(*Context).Quo
+     0.01s 0.019% 36.70%      6.05s 11.46%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Quo
+     0.25s  0.47% 37.18%      5.94s 11.25%  runtime.mallocgc
+     0.02s 0.038% 37.22%      5.55s 10.51%  runtime.(*mcache).nextFree
+     0.09s  0.17% 37.39%      5.50s 10.42%  runtime.(*mcache).refill
+     0.05s 0.095% 37.48%      5.47s 10.36%  math/big.(*Int).QuoRem
+     0.01s 0.019% 37.50%      5.39s 10.21%  runtime.gcBgMarkWorker.func2
+     0.02s 0.038% 37.54%      5.38s 10.19%  runtime.gcDrain
+         0     0% 37.54%      5.36s 10.15%  runtime.gcBgMarkWorker
+     0.11s  0.21% 37.75%      5.29s 10.02%  math/big.nat.div
+
+Warm zero-spread kernel — heap allocation
+File: kernel.test
+Type: alloc_space
+Time: 2026-12-05 16:03:31 IST
+Showing nodes accounting for 30.87GB, 65.11% of 47.41GB total
+Dropped 145 nodes (cum <= 0.24GB)
+Showing top 23 nodes out of 63
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%    47.10GB 99.33%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve
+         0     0%     0%    47.10GB 99.33%  github.com/Mayur589/pricing-engine/bond_test.BenchmarkPricing.func7
+         0     0%     0%    47.10GB 99.33%  github.com/Mayur589/pricing-engine/bond_test.BenchmarkPricing.func9.1
+         0     0%     0%    47.10GB 99.33%  testing.(*B).RunParallel.func1
+         0     0%     0%    46.97GB 99.06%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve.func1 (inline)
+         0     0%     0%    46.97GB 99.06%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice
+         0     0%     0%    46.97GB 99.06%  github.com/Mayur589/pricing-engine/bond.pricePayments
+         0     0%     0%    45.16GB 95.25%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice.func1
+    0.07GB  0.15%  0.15%    43.86GB 92.50%  github.com/Mayur589/pricing-engine/bond.Curve.discountFactor
+         0     0%  0.15%    43.79GB 92.35%  github.com/Mayur589/pricing-engine/bond.interpolateDiscountFactor
+         0     0%  0.15%    36.37GB 76.72%  github.com/cockroachdb/apd/v3.(*Context).Exp
+    0.02GB 0.039%  0.19%    33.60GB 70.87%  github.com/Mayur589/pricing-engine/bond.decimalLn
+         0     0%  0.19%    33.58GB 70.83%  github.com/cockroachdb/apd/v3.(*Context).Ln
+   30.78GB 64.92% 65.11%    30.78GB 64.92%  math/big.nat.make (inline)
+         0     0% 65.11%    26.58GB 56.06%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Exp
+         0     0% 65.11%    21.56GB 45.46%  github.com/cockroachdb/apd/v3.(*Context).round (inline)
+         0     0% 65.11%    21.56GB 45.46%  github.com/cockroachdb/apd/v3.Rounder.Round
+         0     0% 65.11%    20.94GB 44.16%  github.com/cockroachdb/apd/v3.(*BigInt).QuoRem
+         0     0% 65.11%    20.75GB 43.76%  github.com/cockroachdb/apd/v3.(*Context).Mul
+         0     0% 65.11%    19.13GB 40.35%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Mul
+         0     0% 65.11%    17.32GB 36.53%  github.com/cockroachdb/apd/v3.(*BigInt).Mul
+         0     0% 65.11%    16.92GB 35.68%  github.com/cockroachdb/apd/v3.(*Context).Quo
+         0     0% 65.11%    16.13GB 34.03%  math/big.(*Int).QuoRem
+
+100,000 zero-spread CLI rows — CPU
+File: bench-tool
+Type: cpu
+Time: 2026-12-05 16:02:56 IST
+Duration: 16.82s, Total samples = 57.08s (339.42%)
+Showing nodes accounting for 45.17s, 79.13% of 57.08s total
+Dropped 331 nodes (cum <= 0.29s)
+Showing top 58 nodes out of 144
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%     20.39s 35.72%  internal/poll.ignoringEINTRIO (inline)
+    20.39s 35.72% 35.72%     20.39s 35.72%  syscall.rawsyscalln
+         0     0% 35.72%     20.39s 35.72%  syscall.syscall
+         0     0% 35.72%     20.39s 35.72%  syscall.syscalln
+         0     0% 35.72%     20.33s 35.62%  github.com/Mayur589/pricing-engine/internal/cli.Main
+         0     0% 35.72%     20.33s 35.62%  main.main
+         0     0% 35.72%     20.33s 35.62%  main.profile
+         0     0% 35.72%     20.33s 35.62%  runtime.main
+         0     0% 35.72%     20.30s 35.56%  github.com/Mayur589/pricing-engine/internal/cli.emitBatch
+         0     0% 35.72%     20.30s 35.56%  github.com/Mayur589/pricing-engine/internal/cli.runBatch
+         0     0% 35.72%     20.30s 35.56%  github.com/Mayur589/pricing-engine/internal/cli.writeResponse
+         0     0% 35.72%     20.28s 35.53%  internal/poll.(*FD).Write
+         0     0% 35.72%     20.28s 35.53%  os.(*File).Write
+         0     0% 35.72%     20.28s 35.53%  os.(*File).write (inline)
+         0     0% 35.72%     20.28s 35.53%  syscall.Write (inline)
+         0     0% 35.72%     20.28s 35.53%  syscall.write
+         0     0% 35.72%     16.53s 28.96%  runtime.systemstack
+         0     0% 35.72%     15.63s 27.38%  runtime.lock (partial-inline)
+     0.11s  0.19% 35.91%     15.63s 27.38%  runtime.lock2
+         0     0% 35.91%     15.63s 27.38%  runtime.lockWithRank (inline)
+    15.17s 26.58% 62.49%     15.18s 26.59%  runtime.usleep
+         0     0% 62.49%     12.41s 21.74%  runtime.osyield (inline)
+     0.01s 0.018% 62.51%     10.20s 17.87%  runtime.newstack
+     0.01s 0.018% 62.53%     10.17s 17.82%  runtime.goschedImpl
+         0     0% 62.53%     10.16s 17.80%  runtime.gopreempt_m (inline)
+         0     0% 62.53%     10.15s 17.78%  runtime.morestack
+         0     0% 62.53%      6.75s 11.83%  sync.(*WaitGroup).Go.func1
+         0     0% 62.53%      6.63s 11.62%  github.com/Mayur589/pricing-engine/internal/cli.runBatch.func1
+         0     0% 62.53%      6.61s 11.58%  github.com/Mayur589/pricing-engine/internal/cli.dispatcher.dispatch
+         0     0% 62.53%      6.56s 11.49%  github.com/Mayur589/pricing-engine/internal/cli.dispatcher.execute
+     0.01s 0.018% 62.54%      6.45s 11.30%  runtime.preemptM
+     6.44s 11.28% 73.83%      6.44s 11.28%  runtime.pthread_kill
+         0     0% 73.83%      6.44s 11.28%  runtime.signalM (inline)
+         0     0% 73.83%      6.40s 11.21%  runtime.preemptone
+         0     0% 73.83%      6.37s 11.16%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve
+         0     0% 73.83%      6.36s 11.14%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve.func1 (inline)
+         0     0% 73.83%      6.36s 11.14%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice
+         0     0% 73.83%      6.36s 11.14%  github.com/Mayur589/pricing-engine/bond.pricePayments
+         0     0% 73.83%      6.23s 10.91%  runtime.(*mheap).alloc.func1
+     0.01s 0.018% 73.84%      6.22s 10.90%  runtime.(*mheap).allocSpan
+         0     0% 73.84%      6.11s 10.70%  runtime.preemptall
+         0     0% 73.84%      6.10s 10.69%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice.func1
+         0     0% 73.84%      5.97s 10.46%  github.com/Mayur589/pricing-engine/bond.Curve.discountFactor
+         0     0% 73.84%      5.96s 10.44%  github.com/Mayur589/pricing-engine/bond.interpolateDiscountFactor
+         0     0% 73.84%      5.82s 10.20%  runtime.schedule
+     0.01s 0.018% 73.86%      5.76s 10.09%  runtime.findRunnable
+         0     0% 73.86%      5.30s  9.29%  github.com/cockroachdb/apd/v3.(*Context).Exp
+         0     0% 73.86%      4.99s  8.74%  runtime.forEachP.func1
+         0     0% 73.86%      4.99s  8.74%  runtime.forEachPInternal
+         0     0% 73.86%      4.54s  7.95%  github.com/Mayur589/pricing-engine/bond.decimalLn
+         0     0% 73.86%      4.54s  7.95%  github.com/cockroachdb/apd/v3.(*Context).Ln
+         0     0% 73.86%      4.27s  7.48%  runtime.mcall
+         0     0% 73.86%      4.26s  7.46%  runtime.park_m
+         0     0% 73.86%      3.93s  6.89%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Exp
+     0.06s  0.11% 73.97%      3.15s  5.52%  github.com/cockroachdb/apd/v3.Rounder.Round
+         0     0% 73.97%      3.14s  5.50%  github.com/cockroachdb/apd/v3.(*Context).round (inline)
+     2.95s  5.17% 79.13%      2.95s  5.17%  runtime.madvise
+         0     0% 79.13%      2.89s  5.06%  runtime.sysUsed (inline)
+
+100,000 zero-spread CLI rows — heap allocation
+File: bench-tool
+Type: alloc_space
+Time: 2026-12-05 16:03:13 IST
+Showing nodes accounting for 31.07GB, 63.97% of 48.57GB total
+Dropped 163 nodes (cum <= 0.24GB)
+Showing top 23 nodes out of 79
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%    48.15GB 99.14%  sync.(*WaitGroup).Go.func1
+    0.04GB 0.079% 0.079%    48.11GB 99.07%  github.com/Mayur589/pricing-engine/internal/cli.dispatcher.dispatch
+         0     0% 0.079%    48.11GB 99.07%  github.com/Mayur589/pricing-engine/internal/cli.runBatch.func1
+    0.06GB  0.13%  0.21%    47.92GB 98.66%  github.com/Mayur589/pricing-engine/internal/cli.dispatcher.execute
+         0     0%  0.21%    45.88GB 94.46%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve
+         0     0%  0.21%    45.75GB 94.20%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.PriceCurve.func1 (inline)
+         0     0%  0.21%    45.75GB 94.20%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice
+         0     0%  0.21%    45.75GB 94.20%  github.com/Mayur589/pricing-engine/bond.pricePayments
+         0     0%  0.21%    44.05GB 90.71%  github.com/Mayur589/pricing-engine/bond.CashFlowResult.curveDirtyPrice.func1
+    0.08GB  0.17%  0.38%    42.72GB 87.96%  github.com/Mayur589/pricing-engine/bond.Curve.discountFactor
+         0     0%  0.38%    42.64GB 87.79%  github.com/Mayur589/pricing-engine/bond.interpolateDiscountFactor
+         0     0%  0.38%    35.35GB 72.80%  github.com/cockroachdb/apd/v3.(*Context).Exp
+    0.02GB 0.035%  0.41%    32.70GB 67.33%  github.com/Mayur589/pricing-engine/bond.decimalLn
+         0     0%  0.41%    32.68GB 67.29%  github.com/cockroachdb/apd/v3.(*Context).Ln
+   30.87GB 63.56% 63.97%    30.87GB 63.56%  math/big.nat.make (inline)
+         0     0% 63.97%    25.77GB 53.06%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Exp
+         0     0% 63.97%    21.37GB 44.01%  github.com/cockroachdb/apd/v3.Rounder.Round
+         0     0% 63.97%    21.25GB 43.75%  github.com/cockroachdb/apd/v3.(*Context).round (inline)
+         0     0% 63.97%    20.91GB 43.05%  github.com/cockroachdb/apd/v3.(*BigInt).QuoRem
+         0     0% 63.97%    20.68GB 42.58%  github.com/cockroachdb/apd/v3.(*Context).Mul
+         0     0% 63.97%    18.66GB 38.42%  github.com/cockroachdb/apd/v3.(*ErrDecimal).Mul
+         0     0% 63.97%    17.43GB 35.89%  github.com/cockroachdb/apd/v3.(*BigInt).Mul
+         0     0% 63.97%    17.15GB 35.31%  github.com/cockroachdb/apd/v3.(*Context).Quo

@@ -1,11 +1,25 @@
 package cli
 
-import "github.com/Mayur589/pricing-engine/bond"
+import (
+	"github.com/Mayur589/pricing-engine/bond"
+	"github.com/Mayur589/pricing-engine/internal/boundedcache"
+)
+
+const (
+	preparedFlowLimit  = 1024
+	preparedFlowEvents = 64
+)
+
+type settlementFlowKey struct {
+	bondID     string
+	settlement bond.Date
+}
 
 type dispatcher struct {
 	terms   TermSet
 	market  *bond.MarketSnapshot
 	digests map[string]datasetDigest
+	flows   *boundedcache.Cache[settlementFlowKey, bond.CashFlowResult]
 }
 
 // dispatch serves one raw request against loaded, read-only startup data.
@@ -68,7 +82,7 @@ func (engine dispatcher) execute(request Request) (any, map[string]datasetDigest
 	if settlement.Compare(valuation) < 0 || settlement.Compare(terms.AccrualStart) < 0 {
 		return nil, nil, inputError("INVALID_SETTLEMENT", "", "settlement %s must be on or after valuation and accrual start", settlement)
 	}
-	flows, err := terms.cashFlows(settlement, engine.market)
+	flows, err := engine.settledCashFlows(terms, settlement)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -112,6 +126,26 @@ func (engine dispatcher) valuationDate(request Request) (bond.Date, error) {
 		return bond.Date{}, inputError("MISSING_MARKET", "", "supply a market snapshot, or an explicit valuation date for a request without market data")
 	}
 	return *request.ValuationDate, nil
+}
+
+func (engine dispatcher) settledCashFlows(terms BondTerms, settlement bond.Date) (bond.CashFlowResult, error) {
+	if engine.flows == nil {
+		return terms.cashFlows(settlement, engine.market)
+	}
+	// This cache belongs to one loaded term, calendar and market combination.
+	// Curve, spread and yield options do not change the settlement cash flows.
+	key := settlementFlowKey{bondID: terms.ID, settlement: settlement}
+	if flows, found := engine.flows.Get(key); found {
+		return flows, nil
+	}
+	flows, err := terms.cashFlows(settlement, engine.market)
+	if err != nil {
+		return bond.CashFlowResult{}, err
+	}
+	if cap(flows.Events) <= preparedFlowEvents {
+		flows = engine.flows.Store(key, flows)
+	}
+	return flows, nil
 }
 
 func (terms BondTerms) cashFlows(settlement bond.Date, market *bond.MarketSnapshot) (bond.CashFlowResult, error) {

@@ -1,0 +1,71 @@
+name: Release verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Linux ${{ matrix.goarch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: amd64
+            runner: ubuntu-24.04
+          - goarch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Prepare dependencies and replay locale
+        run: |
+          sudo localedef -i fr_FR -f UTF-8 fr_FR.UTF-8
+          go mod download
+          test "$(go env GOARCH)" = "${{ matrix.goarch }}"
+      - name: Verify offline and build
+        run: bash tools/release/check.sh
+      - name: Package executable
+        working-directory: bin
+        run: |
+          archive=bond-engine-linux-${{ matrix.goarch }}.tar.gz
+          tar -czf "$archive" bond-engine
+          sha256sum "$archive" > "$archive.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay-${{ matrix.goarch }}
+          path: bin/replay.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bond-engine-linux-${{ matrix.goarch }}
+          path: bin/bond-engine-linux-${{ matrix.goarch }}.tar.gz*
+          if-no-files-found: error
+
+  compare-replay:
+    name: Compare amd64 and arm64 replay
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: replay-*
+          path: replay
+      - run: diff -u replay/replay-amd64/replay.sha256 replay/replay-arm64/replay.sha256

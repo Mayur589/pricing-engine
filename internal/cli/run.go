@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/Mayur589/pricing-engine/bond"
+	"github.com/Mayur589/pricing-engine/internal/boundedcache"
 )
 
 const maxRequestBytes = 1 << 20
@@ -80,6 +83,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "open batch input: %v", err))
 		}
+		engine.flows = boundedcache.New[settlementFlowKey, bond.CashFlowResult](preparedFlowLimit)
 		return runBatch(file, workers, engine.dispatch, stdout, stderr)
 	}
 	data, err := readLimitedFile(requestPath, maxRequestBytes)

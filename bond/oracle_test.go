@@ -175,8 +175,16 @@ func TestOracleHandWorkedCalculations(t *testing.T) {
 	}
 	checkOracleDecimal(t, "fixed floating coupon", floating.Events[0].Amount, want.FloatingAmount, oracleAmountTolerance)
 
-	midpoint, err := interpolateDiscountFactor(CurveNode{start, apd.New(1, 0)},
-		CurveNode{parseScheduleTestDate(t, "2025-01-04"), apd.New(81, -2)}, parseScheduleTestDate(t, "2025-01-03"))
+	interpolationMarket, err := NewMarketSnapshot(MarketSnapshotInput{
+		SnapshotID: "oracle-midpoint", ValuationDate: start, AsOf: start.utcMidnight(),
+		Curves: []Curve{{CurveID: "issuer", Currency: "USD", Nodes: []CurveNode{
+			{start, apd.New(1, 0)}, {parseScheduleTestDate(t, "2025-01-04"), apd.New(81, -2)},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	midpoint, err := interpolationMarket.DiscountFactor("issuer", parseScheduleTestDate(t, "2025-01-03"))
 	if err != nil {
 		t.Fatal(err)
 	}

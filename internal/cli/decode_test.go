@@ -190,7 +190,7 @@ func TestDecodeDatasetsRejectInvalidFields(t *testing.T) {
 	assertInputError(t, err, "INVALID_MARKET", "/indices")
 }
 
-func fixture(t *testing.T, filename string) []byte {
+func fixture(t testing.TB, filename string) []byte {
 	t.Helper()
 	data, err := os.ReadFile("../../fixtures/v1/" + filename)
 	if err != nil {

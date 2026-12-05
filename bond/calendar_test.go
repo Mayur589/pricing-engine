@@ -8,14 +8,15 @@ import (
 )
 
 func TestBusinessCalendarAdjust(t *testing.T) {
-	calendar := weekdayTestCalendar(t, "2025-01-01", "2025-12-31", parseScheduleTestDate(t, "2025-09-01"))
+	calendar := weekdayTestCalendar(t, "2025-01-01", "2025-12-31",
+		parseScheduleTestDate(t, "2025-09-01"), parseScheduleTestDate(t, "2025-09-02"))
 	for _, tc := range []struct {
 		convention BusinessDayConvention
 		input      string
 		want       string
 	}{
 		{Unadjusted, "2025-08-31", "2025-08-31"},
-		{Following, "2025-08-31", "2025-09-02"},
+		{Following, "2025-08-31", "2025-09-03"},
 		{ModifiedFollowing, "2025-08-31", "2025-08-29"},
 		{Preceding, "2025-02-01", "2025-01-31"},
 		{ModifiedPreceding, "2025-02-01", "2025-02-03"},

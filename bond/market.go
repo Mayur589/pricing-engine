@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"sync"
 	"time"
 
+	"github.com/Mayur589/pricing-engine/internal/boundedcache"
 	"github.com/cockroachdb/apd/v3"
 )
 
@@ -53,9 +55,33 @@ type MarketSnapshot struct {
 	id            string
 	valuationDate Date
 	asOf          time.Time
-	curves        map[string]Curve
+	curves        map[string]*marketCurve
 	indices       map[string]IndexDefinition
 	fixings       map[fixingKey]Fixing
+}
+
+const interpolatedFactorLimit = 4096
+
+type factorKey struct {
+	curve *marketCurve
+	date  Date
+}
+
+type marketCurve struct {
+	Curve
+	logs    []curveLog
+	factors *boundedcache.Cache[factorKey, *apd.Decimal]
+}
+
+type curveLog struct {
+	once  sync.Once
+	value *apd.Decimal
+	err   error
+}
+
+func (log *curveLog) get(factor *apd.Decimal) (*apd.Decimal, error) {
+	log.once.Do(func() { log.value, log.err = decimalLn(factor) })
+	return log.value, log.err
 }
 
 type fixingKey struct {
@@ -79,10 +105,11 @@ func NewMarketSnapshot(input MarketSnapshotInput) (*MarketSnapshot, error) {
 		id:            input.SnapshotID,
 		valuationDate: input.ValuationDate,
 		asOf:          asOf,
-		curves:        make(map[string]Curve, len(input.Curves)),
+		curves:        make(map[string]*marketCurve, len(input.Curves)),
 		indices:       make(map[string]IndexDefinition, len(input.Indices)),
 		fixings:       make(map[fixingKey]Fixing, len(input.Fixings)),
 	}
+	factors := boundedcache.New[factorKey, *apd.Decimal](interpolatedFactorLimit)
 	for _, curve := range input.Curves {
 		if _, exists := snapshot.curves[curve.CurveID]; exists {
 			return nil, fmt.Errorf("INVALID_MARKET: duplicate curve ID %q", curve.CurveID)
@@ -90,7 +117,7 @@ func NewMarketSnapshot(input MarketSnapshotInput) (*MarketSnapshot, error) {
 		if err := validateCurve(curve, input.ValuationDate); err != nil {
 			return nil, fmt.Errorf("INVALID_MARKET: curve %q: %w", curve.CurveID, err)
 		}
-		snapshot.curves[curve.CurveID] = cloneCurve(curve)
+		snapshot.curves[curve.CurveID] = &marketCurve{Curve: cloneCurve(curve), logs: make([]curveLog, len(curve.Nodes)), factors: factors}
 	}
 	for _, index := range input.Indices {
 		if err := snapshot.addIndex(index); err != nil {
@@ -190,7 +217,7 @@ func (snapshot *MarketSnapshot) Curve(id string) (Curve, bool) {
 	if !found {
 		return Curve{}, false
 	}
-	return cloneCurve(curve), true
+	return cloneCurve(curve.Curve), true
 }
 
 // DiscountFactor returns a factor from the valuation date to date. It uses
@@ -200,54 +227,67 @@ func (snapshot *MarketSnapshot) DiscountFactor(curveID string, date Date) (*apd.
 	if err != nil {
 		return nil, err
 	}
-	return curve.discountFactor(date)
+	factor, err := curve.discountFactor(date)
+	if err != nil {
+		return nil, err
+	}
+	return new(apd.Decimal).Set(factor), nil
 }
 
-func (snapshot *MarketSnapshot) requireCurve(curveID string) (Curve, error) {
+func (snapshot *MarketSnapshot) requireCurve(curveID string) (*marketCurve, error) {
 	if snapshot == nil {
-		return Curve{}, fmt.Errorf("MISSING_MARKET: a market snapshot is required")
+		return nil, fmt.Errorf("MISSING_MARKET: a market snapshot is required")
 	}
 	curve, found := snapshot.curves[curveID]
 	if !found {
-		return Curve{}, fmt.Errorf("MISSING_CURVE: curve %q is absent from snapshot %q", curveID, snapshot.id)
+		return nil, fmt.Errorf("MISSING_CURVE: curve %q is absent from snapshot %q", curveID, snapshot.id)
 	}
 	return curve, nil
 }
 
-func (curve Curve) discountFactor(date Date) (*apd.Decimal, error) {
+// discountFactor returns a read-only operand owned by the snapshot.
+func (curve *marketCurve) discountFactor(date Date) (*apd.Decimal, error) {
 	nodes := curve.Nodes
 	i, exact := slices.BinarySearchFunc(nodes, date, func(node CurveNode, target Date) int {
 		return node.Date.Compare(target)
 	})
 	if exact {
-		return new(apd.Decimal).Set(nodes[i].DiscountFactor), nil
+		return nodes[i].DiscountFactor, nil
 	}
 	if i == 0 || i == len(nodes) {
 		return nil, fmt.Errorf("CURVE_OUT_OF_RANGE: %s is outside curve %q coverage (%s through %s)", date, curve.CurveID, nodes[0].Date, nodes[len(nodes)-1].Date)
 	}
-	return interpolateDiscountFactor(nodes[i-1], nodes[i], date)
-}
-
-func interpolateDiscountFactor(left, right CurveNode, date Date) (*apd.Decimal, error) {
+	left, right := nodes[i-1], nodes[i]
 	if left.DiscountFactor.Cmp(right.DiscountFactor) == 0 {
-		return new(apd.Decimal).Set(left.DiscountFactor), nil
+		return left.DiscountFactor, nil
+	}
+	key := factorKey{curve: curve, date: date}
+	if factor, found := curve.factors.Get(key); found {
+		return factor, nil
 	}
 	weight, err := dayCountFraction(left.Date.DaysUntil(date), left.Date.DaysUntil(right.Date))
 	if err != nil {
 		return nil, err
 	}
-	logLeft, err := decimalLn(left.DiscountFactor)
+	logLeft, err := curve.logs[i-1].get(left.DiscountFactor)
 	if err != nil {
 		return nil, err
 	}
-	logRight, err := decimalLn(right.DiscountFactor)
+	logRight, err := curve.logs[i].get(right.DiscountFactor)
 	if err != nil {
 		return nil, err
 	}
+	factor, err := interpolateDiscountFactor(logLeft, logRight, weight)
+	if err != nil {
+		return nil, err
+	}
+	return curve.factors.Store(key, factor), nil
+}
 
+func interpolateDiscountFactor(logLeft, logRight, weight *apd.Decimal) (*apd.Decimal, error) {
 	// Interpolate the logarithm as logLeft + weight × (logRight - logLeft).
 	var logFactor apd.Decimal
-	_, err = workingContext.Sub(&logFactor, logRight, logLeft)
+	_, err := workingContext.Sub(&logFactor, logRight, logLeft)
 	if err := checkDecimalResult("calculate curve log-factor difference", &logFactor, err); err != nil {
 		return nil, err
 	}

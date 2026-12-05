@@ -1,11 +1,13 @@
 # pricing-engine
 
-Build the bond pricing CLI with Go 1.27 or later.
+Build the bond pricing CLI with Go 1.27. The verified release and benchmark toolchain is Go 1.27.0. The CLI reads local JSON files and uses a standalone binary.
 
 ```sh
 mkdir -p bin
 CGO_ENABLED=0 go build -trimpath -o bin/bond-engine ./cmd/bond-engine
 ```
+
+On Windows, use `bin/bond-engine.exe` as the output name.
 
 From the repository root, validate the fixture data and run the curve pricing example.
 
@@ -42,3 +44,5 @@ Choose 1–32 workers. The default is one worker. Each batch row can contain up 
 `validate` is silent on success. `run` writes one JSON response to stdout.
 Exit codes are `0` for success, `1` for a request error, and `2` for usage,
 startup data, or I/O errors. Check the [v1 schemas](schemas/v1) for the JSON shapes.
+
+See the [pricing conventions](docs/conventions.md), [offline replay and release checks](docs/release.md), and [performance results](docs/performance.md).

@@ -1,0 +1,45 @@
+{
+  "machine": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "goVersion": "go version go1.27.0 darwin/arm64",
+  "workers": 4,
+  "GOMAXPROCS": 4,
+  "GOGC": 100,
+  "inputSHA256": {
+    "zero": "b73afdd0ea490db90d1a78cf463b227bb302a32f192d64dcdc9c3a46597d376a",
+    "nonzero": "9fdad64ab297e0d1345c51523b9061b24cfff3b0fa914c1fff9bc34dfb9fff6f"
+  },
+  "scenarios": {
+    "zero": {
+      "seconds": 2.8345955,
+      "rowsPerSecond": 35278.40215649817,
+      "rows": 100000,
+      "errors": 0,
+      "peakRSSBytes": 141475840,
+      "latency": {
+        "rows": 10000,
+        "samples": 200,
+        "p50Milliseconds": 11.798541,
+        "p99Milliseconds": 92.719375
+      }
+    },
+    "nonzero": {
+      "seconds": 19.300293083,
+      "rowsPerSecond": 5181.268469341617,
+      "rows": 100000,
+      "errors": 0,
+      "peakRSSBytes": 148701184,
+      "latency": {
+        "rows": 10000,
+        "samples": 200,
+        "p50Milliseconds": 93.802375,
+        "p99Milliseconds": 137.127417
+      }
+    }
+  },
+  "profiledZeroSpread": {
+    "allocationBytes": 6312416560,
+    "allocations": 128842379,
+    "allocationBytesPerRow": 63124.1656,
+    "allocationsPerRow": 1288.42379
+  }
+}

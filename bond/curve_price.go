@@ -41,7 +41,7 @@ func (result CashFlowResult) PriceCurve(snapshot *MarketSnapshot, options CurveP
 			return PriceBreakdown{}, err
 		}
 	}
-	for _, curve := range []Curve{issuer, settlementCurve} {
+	for _, curve := range []*marketCurve{issuer, settlementCurve} {
 		if curve.Currency != options.Currency {
 			return PriceBreakdown{}, fmt.Errorf("CURRENCY_MISMATCH: curve %q uses %s, bond uses %s", curve.CurveID, curve.Currency, options.Currency)
 		}
@@ -70,7 +70,7 @@ func (result CashFlowResult) PriceCurve(snapshot *MarketSnapshot, options CurveP
 	return price, nil
 }
 
-func (result CashFlowResult) curveDirtyPrice(issuer, settlementCurve Curve, spread *apd.Decimal) (CashFlowPrice, error) {
+func (result CashFlowResult) curveDirtyPrice(issuer, settlementCurve *marketCurve, spread *apd.Decimal) (CashFlowPrice, error) {
 	settlement := result.SettlementDate
 	var settlementFactor *apd.Decimal
 	return pricePayments(result.Events, result.OutstandingPrincipal, func(paymentDate Date) (*apd.Decimal, error) {

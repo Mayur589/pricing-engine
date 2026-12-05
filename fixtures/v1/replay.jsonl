@@ -1,0 +1,11 @@
+{"schemaVersion":1,"requestId":"replay-schedule","operation":"SCHEDULE","bondId":"FIXED-2Y"}
+{"schemaVersion":1,"requestId":"replay-cashflows","operation":"CASHFLOWS","bondId":"FIXED-2Y","settlementDate":"2025-05-28"}
+{"schemaVersion":1,"requestId":"replay-curve","operation":"PRICE_CURVE","bondId":"FIXED-2Y","settlementDate":"2025-05-28","discountCurveId":"USD-ISSUER","spread":"-0.01","includeRisk":true}
+{"schemaVersion":1,"requestId":"replay-yield","operation":"PRICE_YIELD","bondId":"FIXED-2Y","settlementDate":"2025-05-28","annualYield":"-0.01","yieldConvention":"PERIODIC_ACT_365F","compoundsPerYear":2,"includeRisk":true}
+{"schemaVersion":1,"requestId":"replay-solve","operation":"SOLVE_YIELD","bondId":"FIXED-2Y","settlementDate":"2025-01-02","targetPrice":"99.25","targetPriceType":"DIRTY","yieldConvention":"PERIODIC_ACT_365F","compoundsPerYear":1}
+{"schemaVersion":1,"requestId":"replay-invalid","operation":"SCHEDULE","bondId":"FIXED-2Y","bondId":"duplicate"}
+{"schemaVersion":1,"requestId":"replay-missing","operation":"SCHEDULE","bondId":"MISSING"}
+
+{"schemaVersion":1,"requestId":"replay-demand-model","operation":"DEMAND_MODEL","priceType":"CLEAN","currency":"USD","quantityUnit":"BONDS","basePrice":"100","baseQuantity":"1000","elasticity":"-2","scenarioPrices":["110","100","95"]}
+{"schemaVersion":1,"requestId":"replay-demand-arc","operation":"DEMAND_ARC","priceType":"CLEAN","currency":"USD","quantityUnit":"BONDS","observations":[{"price":"100","quantity":"1000"},{"price":"110","quantity":"800"}]}
+{"schemaVersion":1,"requestId":"replay-curve","operation":"PRICE_CURVE","bondId":"FIXED-2Y","settlementDate":"2025-05-28","discountCurveId":"USD-ISSUER","spread":"-0.01","includeRisk":true}

@@ -1,0 +1,10 @@
+{
+  "zero": {
+    "rows": 100000,
+    "sha256": "dcd12965f04920dd48c79e98873392d7903990429eab6c0bd77a60d0c95e2a10"
+  },
+  "nonzero": {
+    "rows": 100000,
+    "sha256": "6ae29b3a495e2c9235d5dbd0f4604aa614210400505226237cd3c4ec7dcbcf55"
+  }
+}

@@ -51,6 +51,47 @@ func TestMarketSnapshotOwnsInputAndLookupData(t *testing.T) {
 	}
 }
 
+func TestInterpolatedFactorsStayWithTheirSnapshot(t *testing.T) {
+	input := marketTestInput(t)
+	second := input.Curves[0]
+	second.CurveID = "different-curve"
+	second.Nodes = []CurveNode{{input.ValuationDate, apd.New(1, 0)}, {input.Curves[0].Nodes[1].Date, apd.New(9, -1)}}
+	input.Curves = append(input.Curves, second)
+	firstSnapshot, err := NewMarketSnapshot(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Curves[0].Nodes[1].DiscountFactor.SetInt64(2)
+	secondSnapshot, err := NewMarketSnapshot(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := parseScheduleTestDate(t, "2025-06-30")
+	const curveID = "usd.projection"
+	lookUp := func(t *testing.T, snapshot *MarketSnapshot, curve string) *apd.Decimal {
+		t.Helper()
+		factor, err := snapshot.DiscountFactor(curve, date)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return factor
+	}
+	first := lookUp(t, firstSnapshot, curveID)
+	warm := lookUp(t, firstSnapshot, curveID)
+	if first.String() != warm.String() {
+		t.Fatalf("cold factor %s differs from warm factor %s", first, warm)
+	}
+	warm.SetInt64(99)
+	otherCurve := lookUp(t, firstSnapshot, second.CurveID)
+	otherSnapshot := lookUp(t, secondSnapshot, curveID)
+	if otherCurve.Cmp(first) >= 0 || first.Cmp(apd.New(1, 0)) >= 0 || otherSnapshot.Cmp(apd.New(1, 0)) <= 0 {
+		t.Fatalf("factors on %s = %s (curve two), %s (snapshot one), %s (snapshot two)", date, otherCurve, first, otherSnapshot)
+	}
+	if again := lookUp(t, firstSnapshot, curveID); again.String() != first.String() {
+		t.Errorf("first factor changed from %s to %s", first, again)
+	}
+}
+
 func TestMarketSnapshotRejectsInvalidData(t *testing.T) {
 	beyondHorizon := parseScheduleTestDate(t, "2125-01-03")
 	for _, tc := range []struct {
