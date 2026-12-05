@@ -1,0 +1,112 @@
+package bond
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cockroachdb/apd/v3"
+)
+
+func TestMarketSnapshotOwnsInputAndLookupData(t *testing.T) {
+	input := marketTestInput(t)
+	valuationDate, asOf := input.ValuationDate, input.AsOf
+	snapshot, err := NewMarketSnapshot(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Curves[0].Nodes[1].DiscountFactor.SetInt64(7)
+	input.Curves[0].Nodes[1].Date = valuationDate
+	input.Curves[0].CurveID = "changed"
+	input.Indices[0].DayCount = ActActISDA
+	input.Fixings[0].Rate.SetInt64(8)
+	input.Fixings[0].PublishedAt = time.Time{}
+
+	curve, ok := snapshot.Curve("usd.projection")
+	if !ok || len(curve.Nodes) != 3 {
+		t.Fatalf("curve = %+v, want three saved nodes", curve)
+	}
+	fixing, ok := snapshot.Fixing("USD-INDEX", valuationDate)
+	if !ok || fixing.Rate == nil {
+		t.Fatalf("fixing = %+v, want a saved same-day rate", fixing)
+	}
+	curve.Nodes[1].DiscountFactor.SetInt64(9)
+	curve.Nodes[1].Date = valuationDate
+	fixing.Rate.SetInt64(10)
+
+	curve, _ = snapshot.Curve("usd.projection")
+	fixing, _ = snapshot.Fixing("USD-INDEX", valuationDate)
+	index, _ := snapshot.Index("USD-INDEX")
+	if snapshot.ID() != "snapshot-01" || snapshot.ValuationDate() != valuationDate || !snapshot.AsOf().Equal(asOf) {
+		t.Fatal("snapshot metadata changed")
+	}
+	if curve.Nodes[1].DiscountFactor.Cmp(apd.New(95, -2)) != 0 || curve.Nodes[1].Date.String() != "2026-01-02" {
+		t.Errorf("curve node = %+v, want 0.95 on 2026-01-02", curve.Nodes[1])
+	}
+	if fixing.Rate.Cmp(apd.New(-5, -3)) != 0 || !fixing.PublishedAt.Equal(asOf) || index.DayCount != Act360 {
+		t.Errorf("fixing = %+v, index = %+v, want original fixing and index", fixing, index)
+	}
+	if _, ok := snapshot.Curve("USD.PROJECTION"); ok {
+		t.Error("curve lookup should be case-sensitive")
+	}
+}
+
+func TestMarketSnapshotRejectsInvalidData(t *testing.T) {
+	beyondHorizon := parseScheduleTestDate(t, "2125-01-03")
+	for _, tc := range []struct {
+		name, want string
+		change     func(*MarketSnapshotInput)
+	}{
+		{"bad snapshot ID", "invalid snapshot ID", func(s *MarketSnapshotInput) { s.SnapshotID = "bad id" }},
+		{"wrong cutoff date", "as-of UTC date", func(s *MarketSnapshotInput) { s.AsOf = s.AsOf.Add(24 * time.Hour) }},
+		{"duplicate curve", "duplicate curve ID", func(s *MarketSnapshotInput) { s.Curves = append(s.Curves, s.Curves[0]) }},
+		{"invalid curve currency", "invalid currency", func(s *MarketSnapshotInput) { s.Curves[0].Currency = "usd" }},
+		{"duplicate curve date", "strictly increasing", func(s *MarketSnapshotInput) { s.Curves[0].Nodes[1].Date = s.ValuationDate }},
+		{"first node date", "first node date", func(s *MarketSnapshotInput) { s.Curves[0].Nodes = s.Curves[0].Nodes[1:] }},
+		{"first factor", "first discount factor must equal 1", func(s *MarketSnapshotInput) { s.Curves[0].Nodes[0].DiscountFactor.SetInt64(2) }},
+		{"factor out of range", "discount factor on", func(s *MarketSnapshotInput) { s.Curves[0].Nodes[1].DiscountFactor = apd.New(1, -13) }},
+		{"too many curve nodes", "2 to 4096 nodes", func(s *MarketSnapshotInput) { s.Curves[0].Nodes = make([]CurveNode, 4097) }},
+		{"curve horizon", "100 calendar years", func(s *MarketSnapshotInput) { s.Curves[0].Nodes[2].Date = beyondHorizon }},
+		{"invalid index day count", "unsupported day count", func(s *MarketSnapshotInput) { s.Indices[0].DayCount = ActActICMA }},
+		{"unknown projection curve", "requires a projection curve", func(s *MarketSnapshotInput) { s.Indices[0].ProjectionCurveID = "missing" }},
+		{"currency mismatch", "requires a projection curve", func(s *MarketSnapshotInput) { s.Indices[0].Currency = "EUR" }},
+		{"duplicate index", "duplicate index ID", func(s *MarketSnapshotInput) { s.Indices = append(s.Indices, s.Indices[0]) }},
+		{"unknown fixing index", "unknown index", func(s *MarketSnapshotInput) { s.Fixings[0].IndexID = "missing" }},
+		{"duplicate fixing", "duplicate fixing", func(s *MarketSnapshotInput) { s.Fixings = append(s.Fixings, s.Fixings[0]) }},
+		{"late publication", "snapshot cutoff", func(s *MarketSnapshotInput) { s.Fixings[0].PublishedAt = s.AsOf.Add(time.Nanosecond) }},
+		{"publication before fixing date", "on or after the fixing date", func(s *MarketSnapshotInput) {
+			s.Fixings[0].PublishedAt = s.ValuationDate.utcMidnight().Add(-time.Nanosecond)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := marketTestInput(t)
+			tc.change(&input)
+			_, err := NewMarketSnapshot(input)
+			if err == nil || !strings.HasPrefix(err.Error(), "INVALID_MARKET:") || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error = %v, want INVALID_MARKET with %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func marketTestInput(t *testing.T) MarketSnapshotInput {
+	t.Helper()
+	valuation := parseScheduleTestDate(t, "2025-01-02")
+	asOf := valuation.utcMidnight().Add(12 * time.Hour)
+	return MarketSnapshotInput{
+		SnapshotID:    "snapshot-01",
+		ValuationDate: valuation,
+		AsOf:          asOf,
+		Curves: []Curve{{
+			CurveID:  "usd.projection",
+			Currency: "USD",
+			Nodes: []CurveNode{
+				{valuation, apd.New(100, -2)},
+				{parseScheduleTestDate(t, "2026-01-02"), apd.New(95, -2)},
+				{parseScheduleTestDate(t, "2027-01-02"), apd.New(101, -2)},
+			},
+		}},
+		Indices: []IndexDefinition{{"USD-INDEX", "USD", "usd.projection", Act360}},
+		Fixings: []Fixing{{"USD-INDEX", valuation, apd.New(-5, -3), asOf}},
+	}
+}

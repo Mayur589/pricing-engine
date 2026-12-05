@@ -154,9 +154,7 @@ func GenerateSchedule(accrualStart, maturity Date, frequencyMonths int, roll Sch
 	default:
 		return nil, fmt.Errorf("unsupported schedule roll %q", roll.Convention)
 	}
-	start := accrualStart.utcMidnight()
-	anniversaryRoll := ScheduleRoll{Convention: DayOfMonth, Day: start.Day()}
-	if maturity.Compare(rolledMonth(start, 100*12, anniversaryRoll)) > 0 {
+	if maturity.exceedsYearsFrom(accrualStart, 100) {
 		return nil, fmt.Errorf("coupon schedule exceeds 100 calendar years")
 	}
 

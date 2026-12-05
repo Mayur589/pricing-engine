@@ -44,3 +44,11 @@ func (d Date) String() string {
 func (d Date) utcMidnight() time.Time {
 	return time.Unix(int64(d.dayIndex)*secondsPerDay, 0).UTC()
 }
+
+func (d Date) exceedsYearsFrom(start Date, years int) bool {
+	anchor := start.utcMidnight()
+	year, month := anchor.Year()+years, anchor.Month()
+	lastDay := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	anniversary := time.Date(year, month, min(anchor.Day(), lastDay), 0, 0, 0, 0, time.UTC)
+	return d.utcMidnight().After(anniversary)
+}
