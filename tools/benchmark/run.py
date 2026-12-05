@@ -129,7 +129,7 @@ def main():
     directory = args.output.resolve()
     directory.mkdir(parents=True)
     engine, helper = directory / "bond-engine", directory / "bench-tool"
-    for binary, package in ((engine, "./cmd/bond-engine"), (helper, "./tools/benchmark")):
+    for binary, package in ((engine, "./src/cmd/bond-engine"), (helper, "./src/cmd/benchmark")):
         subprocess.run(["go", "build", "-o", str(binary), package], cwd=ROOT, env=ENV, check=True)
     subprocess.run([str(helper), "generate", "-output", str(directory), "-rows", str(args.rows)], check=True)
     report = {"machine": platform.platform(), "goVersion": subprocess.check_output(["go", "version"], text=True).strip(),

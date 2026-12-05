@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!go.mod
+!go.sum
+!src/
+!src/**
+!vendor/
+!vendor/**
+!fixtures/
+!fixtures/v1/
+!fixtures/v1/**

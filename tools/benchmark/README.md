@@ -4,12 +4,12 @@ From the repository root, use Go 1.27.0 and Python 3.11 or later on macOS or Lin
 
 ```sh
 perf_dir=$(mktemp -d)
-GOGC=100 go test -run '^$' -bench . -benchmem -benchtime=2s -count=5 -cpu=1,4 ./bond > "$perf_dir/kernel.txt"
+GOGC=100 go test -run '^$' -bench . -benchmem -benchtime=2s -count=5 -cpu=1,4 ./src/bond > "$perf_dir/kernel.txt"
 python3 tools/benchmark/run.py --output "$perf_dir/cli"
 GOGC=100 go test -run '^$' \
   -bench '^BenchmarkPricing$/^WarmCurve$/^ZeroSpread$/^Parallel$' \
   -benchmem -benchtime=12s -cpu=4 -o "$perf_dir/kernel.test" \
-  -cpuprofile "$perf_dir/kernel.cpu.pprof" -memprofile "$perf_dir/kernel.heap.pprof" ./bond
+  -cpuprofile "$perf_dir/kernel.cpu.pprof" -memprofile "$perf_dir/kernel.heap.pprof" ./src/bond
 
 go build -o "$perf_dir/pprof" cmd/pprof
 "$perf_dir/pprof" -top -cum "$perf_dir/kernel.test" "$perf_dir/kernel.cpu.pprof"

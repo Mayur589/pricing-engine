@@ -39,9 +39,18 @@ jobs:
         run: |
           sudo localedef -i fr_FR -f UTF-8 fr_FR.UTF-8
           go mod download
+          go mod vendor -o "$RUNNER_TEMP/bond-vendor"
+          diff -qr vendor "$RUNNER_TEMP/bond-vendor"
           test "$(go env GOARCH)" = "${{ matrix.goarch }}"
       - name: Verify offline and build
         run: bash tools/release/check.sh
+      - name: Verify sample container against the native executable
+        if: matrix.goarch == 'amd64'
+        run: |
+          make docker-run > bin/container-sample.jsonl
+          bin/bond-engine batch --terms fixtures/v1/terms.json --calendars fixtures/v1/calendars.json \
+            --market fixtures/v1/market.json --input fixtures/v1/requests.jsonl --workers 4 > bin/native-sample.jsonl
+          cmp bin/native-sample.jsonl bin/container-sample.jsonl
       - name: Package executable
         working-directory: bin
         run: |

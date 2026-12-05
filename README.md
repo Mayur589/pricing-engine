@@ -1,48 +1,48 @@
-# pricing-engine
+# Problem 1 — High-Precision Bond Pricing Engine
 
-Build the bond pricing CLI with Go 1.27. The verified release and benchmark toolchain is Go 1.27.0. The CLI reads local JSON files and uses a standalone binary.
+The engine prices fixed, floating, amortizing and zero-coupon bonds, computes yield and risk, and evaluates demand elasticity from local JSON data.
+
+## Run the sample end to end
+
+From the repository root, run **one command** with Go 1.27.0 and Make installed.
 
 ```sh
-mkdir -p bin
-CGO_ENABLED=0 go build -trimpath -o bin/bond-engine ./cmd/bond-engine
+make run
 ```
 
-On Windows, use `bin/bond-engine.exe` as the output name.
+This builds the executable using the checked-in dependencies and processes the three sample requests. It writes three JSON lines to stdout. The first reports `dirtyAmount` of `992.50000000` USD and `dirtyPer100` of `99.250000000000`.
 
-From the repository root, validate the fixture data and run the curve pricing example.
+On a Docker host, `make docker-run` builds and runs the same sample. The image pins the Go builder by digest, uses vendored dependencies, and runs a static non-root binary in a `scratch` image. The first image pull requires registry access. Sample evaluation runs with container networking disabled. [Docker Official Go image](https://hub.docker.com/_/golang)
+
+## Architecture and inputs
+
+```text
+Terms + calendars + market snapshot → validation and contractual schedules
+Request → settlement → entitled cash flows and accrual → price, yield or risk → JSON
+JSONL input → bounded worker pool → ordered JSONL output
+```
+
+| Path | Role |
+| --- | --- |
+| `src/bond/` | Schedules, calendars, cash flows, pricing, risk and demand calculations |
+| `src/internal/cli/` | Schema validation, request dispatch, ordered batch processing and response encoding |
+| `src/cmd/bond-engine/` | Standalone CLI entry point |
+| `tests/` | Black-box tests for generated bonds, numerical invariants and adversarial inputs |
+| `fixtures/v1/`, `schemas/v1/` | Sample datasets and versioned input/output contracts |
+| `vendor/`, `go.mod`, `go.sum` | Offline dependency sources and version pins |
+
+Run `make test` for the race-enabled suite, including package-level unit tests and the evaluation tests. The race detector requires a C compiler. See the [conventions](docs/conventions.md), [release and replay checks](docs/release.md), and [benchmark results](docs/performance.md).
+
+## Use your own data
+
+After `make build`, use `run` for one request. The selected bond and curve must exist in the supplied term sheet and market snapshot.
 
 ```sh
-./bin/bond-engine validate --calendars fixtures/v1/calendars.json \
-  --terms fixtures/v1/terms.json --market fixtures/v1/market.json
-
 ./bin/bond-engine run --calendars fixtures/v1/calendars.json \
   --terms fixtures/v1/terms.json --market fixtures/v1/market.json \
   --request fixtures/v1/curve-price.json
 ```
 
-Use `schedule.json`, `cashflows.json`, `yield-price.json`, or `solve-yield.json`
-in the same directory to try the other bond operations. Those four examples can
-run without `--market`. Demand examples only need their request files.
+Use `validate` with the same dataset flags to check the files before pricing. To process your own JSONL, use `batch --input path/to/requests.jsonl --workers 4` and the dataset flags. Batch writes one response per physical line in input order. Exit codes are `0` for success, `1` for request or row errors, and `2` for usage, startup data or I/O failures.
 
-```sh
-./bin/bond-engine run --request fixtures/v1/demand-arc.json
-./bin/bond-engine run --request fixtures/v1/demand-model.json
-```
-
-Run the JSONL example with four workers. Batch writes one response per physical
-line, including blank lines, in input order and continues after any request error.
-
-```sh
-./bin/bond-engine batch --calendars fixtures/v1/calendars.json \
-  --terms fixtures/v1/terms.json --market fixtures/v1/market.json \
-  --input fixtures/v1/requests.jsonl --workers 4
-```
-
-Choose 1–32 workers. The default is one worker. Each batch row can contain up to
-1 MiB, excluding its LF or CRLF delimiter.
-
-`validate` is silent on success. `run` writes one JSON response to stdout.
-Exit codes are `0` for success, `1` for a request error, and `2` for usage,
-startup data, or I/O errors. Check the [v1 schemas](schemas/v1) for the JSON shapes.
-
-See the [pricing conventions](docs/conventions.md), [offline replay and release checks](docs/release.md), and [performance results](docs/performance.md).
+The checked-in [technical write-up](SUBMISSION.md) carries a field for the confirmed evaluation SHA. If the submission portal accepts the report separately, `bash tools/release/submission-report.sh <sha>` prints the report from that commit with its full SHA filled in.
