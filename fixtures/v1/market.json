@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "fixture-market",
+  "valuationDate": "2025-01-02",
+  "asOf": "2025-01-02T12:00:00Z",
+  "curves": [
+    {
+      "curveId": "USD-ISSUER",
+      "currency": "USD",
+      "nodes": [
+        {"date": "2025-01-02", "discountFactor": "1"},
+        {"date": "2026-01-02", "discountFactor": "0.95"},
+        {"date": "2027-01-02", "discountFactor": "0.90"}
+      ]
+    }
+  ],
+  "indices": [],
+  "fixings": []
+}

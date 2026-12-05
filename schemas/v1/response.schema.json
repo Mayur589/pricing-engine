@@ -1,0 +1,982 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/response.schema.json",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SCHEDULE"
+    },
+    {
+      "$ref": "#/$defs/CASHFLOWS"
+    },
+    {
+      "$ref": "#/$defs/PRICE_CURVE"
+    },
+    {
+      "$ref": "#/$defs/PRICE_YIELD"
+    },
+    {
+      "$ref": "#/$defs/SOLVE_YIELD"
+    },
+    {
+      "$ref": "#/$defs/DEMAND_MODEL"
+    },
+    {
+      "$ref": "#/$defs/DEMAND_ARC"
+    },
+    {
+      "$ref": "#/$defs/errorEnvelope"
+    }
+  ],
+  "$defs": {
+    "SCHEDULE": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "SCHEDULE"
+        },
+        "result": {
+          "$ref": "#/$defs/schedule"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "CASHFLOWS": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "CASHFLOWS"
+        },
+        "result": {
+          "$ref": "#/$defs/cashFlows"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "PRICE_CURVE": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "PRICE_CURVE"
+        },
+        "result": {
+          "$ref": "#/$defs/curvePrice"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "PRICE_YIELD": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "PRICE_YIELD"
+        },
+        "result": {
+          "$ref": "#/$defs/yieldPrice"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "SOLVE_YIELD": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "SOLVE_YIELD"
+        },
+        "result": {
+          "$ref": "#/$defs/solvedYield"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "DEMAND_MODEL": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "DEMAND_MODEL"
+        },
+        "result": {
+          "$ref": "#/$defs/demandModel"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "DEMAND_ARC": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "status": {
+          "const": "OK"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "operation": {
+          "const": "DEMAND_ARC"
+        },
+        "result": {
+          "$ref": "#/$defs/demandArc"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "metadata",
+        "operation",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "engineVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "numericProfile": {
+          "const": "DECIMAL42_HALF_EVEN"
+        },
+        "datasets": {
+          "type": "object",
+          "properties": {
+            "terms": {
+              "$ref": "#/$defs/dataset"
+            },
+            "calendars": {
+              "$ref": "#/$defs/dataset"
+            },
+            "market": {
+              "$ref": "#/$defs/dataset"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "engineVersion",
+        "numericProfile",
+        "datasets"
+      ],
+      "additionalProperties": false
+    },
+    "dataset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "periods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/period"
+          }
+        },
+        "redemptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/redemption"
+          }
+        }
+      },
+      "required": [
+        "bondId",
+        "currency",
+        "periods",
+        "redemptions"
+      ],
+      "additionalProperties": false
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "periodIndex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "end": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "referencePeriods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/referenceInterval"
+          }
+        },
+        "paymentDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "detachmentDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "fixingDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "yearFraction": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "openingPrincipal": {
+          "$ref": "common.schema.json#/$defs/amount"
+        }
+      },
+      "required": [
+        "periodIndex",
+        "start",
+        "end",
+        "referencePeriods",
+        "paymentDate",
+        "detachmentDate",
+        "yearFraction",
+        "openingPrincipal"
+      ],
+      "additionalProperties": false
+    },
+    "referenceInterval": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "end": {
+          "$ref": "common.schema.json#/$defs/date"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "redemption": {
+      "type": "object",
+      "properties": {
+        "periodEnd": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "paymentDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "principalRetired": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        }
+      },
+      "required": [
+        "periodEnd",
+        "paymentDate",
+        "principalRetired",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "cashFlows": {
+      "type": "object",
+      "properties": {
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "outstandingPrincipal": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "accruedAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/couponEvent"
+              },
+              {
+                "$ref": "#/$defs/principalEvent"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "settlementDate",
+        "currency",
+        "outstandingPrincipal",
+        "accruedAmount",
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "couponEvent": {
+      "type": "object",
+      "properties": {
+        "periodIndex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "paymentDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "entitled": {
+          "type": "boolean"
+        },
+        "type": {
+          "const": "COUPON"
+        },
+        "yearFraction": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "annualRate": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "rateSource": {
+          "enum": [
+            "CONTRACT",
+            "FIXING",
+            "PROJECTION"
+          ]
+        },
+        "accruedContribution": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "fixingDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        }
+      },
+      "required": [
+        "periodIndex",
+        "paymentDate",
+        "amount",
+        "entitled",
+        "type",
+        "yearFraction",
+        "annualRate",
+        "rateSource",
+        "accruedContribution"
+      ],
+      "additionalProperties": false
+    },
+    "principalEvent": {
+      "type": "object",
+      "properties": {
+        "periodIndex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "paymentDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "entitled": {
+          "type": "boolean"
+        },
+        "type": {
+          "const": "PRINCIPAL"
+        }
+      },
+      "required": [
+        "periodIndex",
+        "paymentDate",
+        "amount",
+        "entitled",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "curvePrice": {
+      "type": "object",
+      "properties": {
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "outstandingPrincipal": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "dirtyPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "cleanPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "accruedPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "dirtyAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "cleanAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "accruedAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "curveDv01Per100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "curveDv01Amount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "curveDuration": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/quote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "curveDurationReason": {
+          "const": "NON_POSITIVE_PRICE"
+        }
+      },
+      "required": [
+        "settlementDate",
+        "currency",
+        "outstandingPrincipal",
+        "dirtyPer100",
+        "cleanPer100",
+        "accruedPer100",
+        "dirtyAmount",
+        "cleanAmount",
+        "accruedAmount"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "curveDv01Per100": [
+          "curveDv01Amount",
+          "curveDuration"
+        ],
+        "curveDv01Amount": [
+          "curveDv01Per100",
+          "curveDuration"
+        ],
+        "curveDuration": [
+          "curveDv01Per100",
+          "curveDv01Amount"
+        ],
+        "curveDurationReason": [
+          "curveDv01Per100",
+          "curveDv01Amount",
+          "curveDuration"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "curveDuration": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "curveDuration"
+            ]
+          },
+          "then": {
+            "required": [
+              "curveDurationReason"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "curveDurationReason"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "yieldPrice": {
+      "type": "object",
+      "properties": {
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "outstandingPrincipal": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "dirtyPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "cleanPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "accruedPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "dirtyAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "cleanAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "accruedAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "yieldConvention": {
+          "const": "PERIODIC_ACT_365F"
+        },
+        "compoundsPerYear": {
+          "enum": [
+            1,
+            2,
+            4,
+            12
+          ]
+        },
+        "annualYield": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "yieldDv01Per100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "yieldDv01Amount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        }
+      },
+      "required": [
+        "settlementDate",
+        "currency",
+        "outstandingPrincipal",
+        "dirtyPer100",
+        "cleanPer100",
+        "accruedPer100",
+        "dirtyAmount",
+        "cleanAmount",
+        "accruedAmount",
+        "yieldConvention",
+        "compoundsPerYear",
+        "annualYield"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "yieldDv01Per100": [
+          "yieldDv01Amount"
+        ],
+        "yieldDv01Amount": [
+          "yieldDv01Per100"
+        ]
+      }
+    },
+    "solvedYield": {
+      "type": "object",
+      "properties": {
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "outstandingPrincipal": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "dirtyPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "cleanPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "accruedPer100": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "dirtyAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "cleanAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "accruedAmount": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "yieldConvention": {
+          "const": "PERIODIC_ACT_365F"
+        },
+        "compoundsPerYear": {
+          "enum": [
+            1,
+            2,
+            4,
+            12
+          ]
+        },
+        "annualYield": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128
+        },
+        "priceResidualPer100": {
+          "$ref": "common.schema.json#/$defs/residual"
+        }
+      },
+      "required": [
+        "settlementDate",
+        "currency",
+        "outstandingPrincipal",
+        "dirtyPer100",
+        "cleanPer100",
+        "accruedPer100",
+        "dirtyAmount",
+        "cleanAmount",
+        "accruedAmount",
+        "yieldConvention",
+        "compoundsPerYear",
+        "annualYield",
+        "iterations",
+        "priceResidualPer100"
+      ],
+      "additionalProperties": false
+    },
+    "demandModel": {
+      "type": "object",
+      "properties": {
+        "priceType": {
+          "$ref": "common.schema.json#/$defs/priceType"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "quantityUnit": {
+          "$ref": "common.schema.json#/$defs/quantityUnit"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scenario"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "priceType",
+        "currency",
+        "quantityUnit",
+        "scenarios"
+      ],
+      "additionalProperties": false
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "price": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "quantity": {
+          "$ref": "common.schema.json#/$defs/amount"
+        },
+        "pointElasticity": {
+          "$ref": "common.schema.json#/$defs/quote"
+        },
+        "quantitySlope": {
+          "$ref": "common.schema.json#/$defs/quote"
+        }
+      },
+      "required": [
+        "price",
+        "quantity",
+        "pointElasticity",
+        "quantitySlope"
+      ],
+      "additionalProperties": false
+    },
+    "demandArc": {
+      "type": "object",
+      "properties": {
+        "priceType": {
+          "$ref": "common.schema.json#/$defs/priceType"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "quantityUnit": {
+          "$ref": "common.schema.json#/$defs/quantityUnit"
+        },
+        "arcElasticity": {
+          "$ref": "common.schema.json#/$defs/quote"
+        }
+      },
+      "required": [
+        "priceType",
+        "currency",
+        "quantityUnit",
+        "arcElasticity"
+      ],
+      "additionalProperties": false
+    },
+    "errorEnvelope": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "const": "ERROR"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "status",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_JSON",
+            "INVALID_REQUEST",
+            "ROW_TOO_LARGE",
+            "INVALID_TERMS",
+            "INVALID_CALENDAR",
+            "INVALID_MARKET",
+            "INVALID_SCHEDULE",
+            "CALENDAR_OUT_OF_RANGE",
+            "UNKNOWN_BOND",
+            "MISSING_MARKET",
+            "MISSING_CURVE",
+            "CURVE_OUT_OF_RANGE",
+            "MISSING_FIXING",
+            "CURRENCY_MISMATCH",
+            "INVALID_SETTLEMENT",
+            "NO_REMAINING_CASH_FLOWS",
+            "INVALID_YIELD_CASH_FLOWS",
+            "YIELD_OUT_OF_RANGE",
+            "SOLVER_DID_NOT_CONVERGE",
+            "INVALID_DEMAND_INPUT",
+            "NUMERIC_RANGE",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

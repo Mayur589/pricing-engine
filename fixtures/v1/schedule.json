@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "requestId": "example-schedule",
+  "operation": "SCHEDULE",
+  "bondId": "FIXED-2Y"
+}

@@ -76,7 +76,11 @@ func (terms FloatingCouponTerms) validate() error {
 	return nil
 }
 
-func (terms FloatingCouponTerms) fixingDate(period CouponPeriod) (Date, error) {
+// FixingDate resolves the reset date from the unadjusted coupon start.
+func (terms FloatingCouponTerms) FixingDate(period CouponPeriod) (Date, error) {
+	if terms.FixingLagBusinessDays < 0 || terms.FixingLagBusinessDays > 31 {
+		return Date{}, fmt.Errorf("INVALID_TERMS: fixing lag must be between 0 and 31 business days")
+	}
 	anchor, err := terms.FixingCalendar.Adjust(period.Start, Preceding)
 	if err != nil {
 		return Date{}, err
@@ -85,7 +89,7 @@ func (terms FloatingCouponTerms) fixingDate(period CouponPeriod) (Date, error) {
 }
 
 func (terms FloatingCouponTerms) resolveCouponRate(period CouponPeriod, index IndexDefinition, snapshot *MarketSnapshot) (resolvedCouponRate, error) {
-	date, err := terms.fixingDate(period)
+	date, err := terms.FixingDate(period)
 	if err != nil {
 		return resolvedCouponRate{}, err
 	}

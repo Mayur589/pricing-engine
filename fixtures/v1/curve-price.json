@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "requestId": "example-curve",
+  "operation": "PRICE_CURVE",
+  "bondId": "FIXED-2Y",
+  "settlementDate": "2025-01-02",
+  "discountCurveId": "USD-ISSUER"
+}

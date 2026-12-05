@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "requestId": "example-demand-arc",
+  "operation": "DEMAND_ARC",
+  "priceType": "CLEAN",
+  "currency": "USD",
+  "quantityUnit": "BONDS",
+  "observations": [
+    {"price": "100", "quantity": "1000"},
+    {"price": "110", "quantity": "800"}
+  ]
+}

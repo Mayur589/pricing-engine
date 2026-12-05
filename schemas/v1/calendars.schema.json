@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/calendars.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "calendarSetId": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "calendars": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/calendar"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "calendarSetId",
+    "calendars"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "calendar": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "validFrom": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "validThrough": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "weekendDays": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "holidays": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "validFrom",
+        "validThrough",
+        "weekendDays",
+        "holidays"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

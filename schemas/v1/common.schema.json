@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/common.schema.json",
+  "$defs": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,80}$"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2})-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+      "format": "date-time"
+    },
+    "decimalInput": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,18})?$"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{8}$"
+    },
+    "quote": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+    },
+    "residual": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{24}$"
+    },
+    "priceType": {
+      "enum": [
+        "CLEAN",
+        "DIRTY"
+      ]
+    },
+    "quantityUnit": {
+      "enum": [
+        "BONDS",
+        "FACE_AMOUNT"
+      ]
+    },
+    "dayCount": {
+      "enum": [
+        "ACT_365F",
+        "ACT_360",
+        "ACT_ACT_ISDA",
+        "ACT_ACT_ICMA",
+        "THIRTY_U_360",
+        "THIRTY_E_360",
+        "THIRTY_E_360_ISDA"
+      ]
+    }
+  }
+}

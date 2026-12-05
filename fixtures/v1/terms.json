@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "termSetId": "fixture-terms",
+  "bonds": [
+    {
+      "bondId": "FIXED-2Y",
+      "currency": "USD",
+      "accrualStart": "2025-01-02",
+      "maturityDate": "2027-01-02",
+      "faceAmount": "1000",
+      "frequencyMonths": 12,
+      "roll": {"type": "DAY_OF_MONTH", "day": 2},
+      "stub": {"type": "NONE"},
+      "dayCount": "ACT_365F",
+      "paymentConvention": "UNADJUSTED",
+      "paymentCalendarId": "WEEKDAYS",
+      "settlementCalendarId": "WEEKDAYS",
+      "settlementLagBusinessDays": 0,
+      "coupon": {"type": "FIXED", "rate": "0.05"}
+    }
+  ]
+}

@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/request.schema.json",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SCHEDULE"
+    },
+    {
+      "$ref": "#/$defs/CASHFLOWS"
+    },
+    {
+      "$ref": "#/$defs/PRICE_CURVE"
+    },
+    {
+      "$ref": "#/$defs/PRICE_YIELD"
+    },
+    {
+      "$ref": "#/$defs/SOLVE_YIELD"
+    },
+    {
+      "$ref": "#/$defs/DEMAND_MODEL"
+    },
+    {
+      "$ref": "#/$defs/DEMAND_ARC"
+    }
+  ],
+  "$defs": {
+    "SCHEDULE": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "SCHEDULE"
+        },
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "bondId"
+      ],
+      "additionalProperties": false
+    },
+    "CASHFLOWS": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "CASHFLOWS"
+        },
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "tradeDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "valuationDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "bondId"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "settlementDate"
+          ]
+        },
+        {
+          "required": [
+            "tradeDate"
+          ]
+        }
+      ]
+    },
+    "PRICE_CURVE": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "PRICE_CURVE"
+        },
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "tradeDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "valuationDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "discountCurveId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementCurveId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "spread": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "includeRisk": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "bondId",
+        "discountCurveId"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "settlementDate"
+          ]
+        },
+        {
+          "required": [
+            "tradeDate"
+          ]
+        }
+      ]
+    },
+    "PRICE_YIELD": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "PRICE_YIELD"
+        },
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "tradeDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "valuationDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "annualYield": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "yieldConvention": {
+          "const": "PERIODIC_ACT_365F"
+        },
+        "compoundsPerYear": {
+          "enum": [
+            1,
+            2,
+            4,
+            12
+          ]
+        },
+        "includeRisk": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "bondId",
+        "annualYield",
+        "yieldConvention",
+        "compoundsPerYear"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "settlementDate"
+          ]
+        },
+        {
+          "required": [
+            "tradeDate"
+          ]
+        }
+      ]
+    },
+    "SOLVE_YIELD": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "SOLVE_YIELD"
+        },
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "tradeDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "valuationDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "targetPrice": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "targetPriceType": {
+          "$ref": "common.schema.json#/$defs/priceType"
+        },
+        "yieldConvention": {
+          "const": "PERIODIC_ACT_365F"
+        },
+        "compoundsPerYear": {
+          "enum": [
+            1,
+            2,
+            4,
+            12
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "bondId",
+        "targetPrice",
+        "targetPriceType",
+        "yieldConvention",
+        "compoundsPerYear"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "settlementDate"
+          ]
+        },
+        {
+          "required": [
+            "tradeDate"
+          ]
+        }
+      ]
+    },
+    "DEMAND_MODEL": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "DEMAND_MODEL"
+        },
+        "priceType": {
+          "$ref": "common.schema.json#/$defs/priceType"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "quantityUnit": {
+          "$ref": "common.schema.json#/$defs/quantityUnit"
+        },
+        "basePrice": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "baseQuantity": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "elasticity": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "scenarioPrices": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/decimalInput"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "priceType",
+        "currency",
+        "quantityUnit",
+        "basePrice",
+        "baseQuantity",
+        "elasticity",
+        "scenarioPrices"
+      ],
+      "additionalProperties": false
+    },
+    "DEMAND_ARC": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "operation": {
+          "const": "DEMAND_ARC"
+        },
+        "priceType": {
+          "$ref": "common.schema.json#/$defs/priceType"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "quantityUnit": {
+          "$ref": "common.schema.json#/$defs/quantityUnit"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observation"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "operation",
+        "priceType",
+        "currency",
+        "quantityUnit",
+        "observations"
+      ],
+      "additionalProperties": false
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "price": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "quantity": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        }
+      },
+      "required": [
+        "price",
+        "quantity"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

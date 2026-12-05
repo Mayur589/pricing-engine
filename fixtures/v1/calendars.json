@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "calendarSetId": "fixture-calendars",
+  "calendars": [
+    {
+      "id": "WEEKDAYS",
+      "validFrom": "2025-01-01",
+      "validThrough": "2027-12-31",
+      "weekendDays": [6, 7],
+      "holidays": []
+    }
+  ]
+}

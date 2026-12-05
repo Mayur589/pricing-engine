@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/market.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "snapshotId": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "valuationDate": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "asOf": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "curves": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/curve"
+      }
+    },
+    "indices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/index"
+      }
+    },
+    "fixings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fixing"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "snapshotId",
+    "valuationDate",
+    "asOf",
+    "curves",
+    "indices",
+    "fixings"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "curve": {
+      "type": "object",
+      "properties": {
+        "curveId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "minItems": 2,
+          "maxItems": 4096
+        }
+      },
+      "required": [
+        "curveId",
+        "currency",
+        "nodes"
+      ],
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "discountFactor": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        }
+      },
+      "required": [
+        "date",
+        "discountFactor"
+      ],
+      "additionalProperties": false
+    },
+    "index": {
+      "type": "object",
+      "properties": {
+        "indexId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "projectionCurveId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "dayCount": {
+          "enum": [
+            "ACT_360",
+            "ACT_365F"
+          ]
+        }
+      },
+      "required": [
+        "indexId",
+        "currency",
+        "projectionCurveId",
+        "dayCount"
+      ],
+      "additionalProperties": false
+    },
+    "fixing": {
+      "type": "object",
+      "properties": {
+        "indexId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "fixingDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "rate": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "publishedAt": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "indexId",
+        "fixingDate",
+        "rate",
+        "publishedAt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

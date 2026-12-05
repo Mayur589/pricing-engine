@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "requestId": "example-demand-model",
+  "operation": "DEMAND_MODEL",
+  "priceType": "CLEAN",
+  "currency": "USD",
+  "quantityUnit": "BONDS",
+  "basePrice": "100",
+  "baseQuantity": "1000",
+  "elasticity": "-2",
+  "scenarioPrices": ["100", "110"]
+}

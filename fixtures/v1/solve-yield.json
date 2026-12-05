@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "requestId": "example-solve-yield",
+  "operation": "SOLVE_YIELD",
+  "bondId": "FIXED-2Y",
+  "settlementDate": "2025-01-02",
+  "valuationDate": "2025-01-02",
+  "targetPrice": "99.25",
+  "targetPriceType": "DIRTY",
+  "yieldConvention": "PERIODIC_ACT_365F",
+  "compoundsPerYear": 1
+}

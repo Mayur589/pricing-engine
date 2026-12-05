@@ -108,13 +108,15 @@ func cashFlowsAtSettlement(periods []CouponPeriod, dayCount DayCount, settlement
 		firstFuture++
 	}
 	events = slices.Delete(events, 0, firstFuture)
-	accrualStart := periods[0].Start
 	result := CashFlowResult{
 		SettlementDate:       settlement,
 		OutstandingPrincipal: outstanding,
 		AccruedAmount:        apd.New(0, 0),
 		Events:               events,
-		accrualStart:         &accrualStart,
+	}
+	if len(periods) > 0 {
+		accrualStart := periods[0].Start
+		result.accrualStart = &accrualStart
 	}
 	for i := range events {
 		event := &events[i]
@@ -245,23 +247,28 @@ func scheduledCashFlows(periods []CouponPeriod, dayCount DayCount, faceAmount *a
 		}
 	}
 
-	var redemption apd.Decimal
-	_, err := workingContext.Mul(&redemption, balance, redemptionFactor)
-	if err := checkDecimalResult("calculate maturity redemption", &redemption, err); err != nil {
+	last := periods[len(periods)-1]
+	redemption, err := maturityRedemption(last.Index, last.PaymentDate(), balance, redemptionFactor)
+	if err != nil {
 		return nil, err
 	}
-	last := periods[len(periods)-1]
-	events = append(events, CashFlow{
-		PeriodIndex:      last.Index,
-		PaymentDate:      last.PaymentDate(),
-		Type:             PrincipalPayment,
-		Amount:           &redemption,
-		PrincipalRetired: balance,
-	})
+	events = append(events, redemption)
 	slices.SortStableFunc(events, func(a, b CashFlow) int {
 		return a.PaymentDate.Compare(b.PaymentDate)
 	})
 	return events, nil
+}
+
+func maturityRedemption(periodIndex int, payment Date, balance, factor *apd.Decimal) (CashFlow, error) {
+	var amount apd.Decimal
+	_, err := workingContext.Mul(&amount, balance, factor)
+	if err := checkDecimalResult("calculate maturity redemption", &amount, err); err != nil {
+		return CashFlow{}, err
+	}
+	return CashFlow{
+		PeriodIndex: periodIndex, PaymentDate: payment, Type: PrincipalPayment,
+		Amount: &amount, PrincipalRetired: new(apd.Decimal).Set(balance),
+	}, nil
 }
 
 func couponPayment(period CouponPeriod, dayCount DayCount, balance *apd.Decimal, rate resolvedCouponRate) (CashFlow, error) {

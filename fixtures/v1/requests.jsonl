@@ -1,0 +1,3 @@
+{"schemaVersion":1,"requestId":"example-curve","operation":"PRICE_CURVE","bondId":"FIXED-2Y","settlementDate":"2025-01-02","discountCurveId":"USD-ISSUER"}
+{"schemaVersion":1,"requestId":"example-yield","operation":"PRICE_YIELD","bondId":"FIXED-2Y","settlementDate":"2025-01-02","annualYield":"0.05","yieldConvention":"PERIODIC_ACT_365F","compoundsPerYear":1}
+{"schemaVersion":1,"requestId":"example-demand-arc","operation":"DEMAND_ARC","priceType":"CLEAN","currency":"USD","quantityUnit":"BONDS","observations":[{"price":"100","quantity":"1000"},{"price":"110","quantity":"800"}]}

@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pricing-engine.invalid/schemas/v1/terms.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "termSetId": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "bonds": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/couponBond"
+          },
+          {
+            "$ref": "#/$defs/zeroBond"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "termSetId",
+    "bonds"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "couponBond": {
+      "type": "object",
+      "properties": {
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "accrualStart": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "maturityDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "faceAmount": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "redemptionFactor": {
+          "$ref": "common.schema.json#/$defs/decimalInput",
+          "default": "1"
+        },
+        "paymentConvention": {
+          "enum": [
+            "UNADJUSTED",
+            "FOLLOWING",
+            "MODIFIED_FOLLOWING",
+            "PRECEDING",
+            "MODIFIED_PRECEDING"
+          ]
+        },
+        "paymentCalendarId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementCalendarId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementLagBusinessDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31
+        },
+        "frequencyMonths": {
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            12
+          ]
+        },
+        "roll": {
+          "$ref": "#/$defs/roll"
+        },
+        "stub": {
+          "$ref": "#/$defs/stub"
+        },
+        "dayCount": {
+          "$ref": "common.schema.json#/$defs/dayCount"
+        },
+        "exCouponBusinessDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31,
+          "default": 0
+        },
+        "exCouponCalendarId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "repayments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/repayment"
+          },
+          "maxItems": 1200
+        },
+        "coupon": {
+          "$ref": "#/$defs/coupon"
+        }
+      },
+      "required": [
+        "bondId",
+        "currency",
+        "accrualStart",
+        "maturityDate",
+        "faceAmount",
+        "paymentConvention",
+        "paymentCalendarId",
+        "settlementCalendarId",
+        "settlementLagBusinessDays",
+        "frequencyMonths",
+        "roll",
+        "stub",
+        "dayCount",
+        "coupon"
+      ],
+      "additionalProperties": false
+    },
+    "zeroBond": {
+      "type": "object",
+      "properties": {
+        "bondId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "currency": {
+          "$ref": "common.schema.json#/$defs/currency"
+        },
+        "accrualStart": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "maturityDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "faceAmount": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        },
+        "redemptionFactor": {
+          "$ref": "common.schema.json#/$defs/decimalInput",
+          "default": "1"
+        },
+        "paymentConvention": {
+          "enum": [
+            "UNADJUSTED",
+            "FOLLOWING",
+            "MODIFIED_FOLLOWING",
+            "PRECEDING",
+            "MODIFIED_PRECEDING"
+          ]
+        },
+        "paymentCalendarId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementCalendarId": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "settlementLagBusinessDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31
+        },
+        "coupon": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "ZERO"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "bondId",
+        "currency",
+        "accrualStart",
+        "maturityDate",
+        "faceAmount",
+        "paymentConvention",
+        "paymentCalendarId",
+        "settlementCalendarId",
+        "settlementLagBusinessDays",
+        "coupon"
+      ],
+      "additionalProperties": false
+    },
+    "roll": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "EOM"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "DAY_OF_MONTH"
+            },
+            "day": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          },
+          "required": [
+            "type",
+            "day"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "stub": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "NONE",
+                "SHORT_FIRST",
+                "LONG_FIRST",
+                "SHORT_LAST",
+                "LONG_LAST"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "EXPLICIT"
+            },
+            "firstRegularStart": {
+              "$ref": "common.schema.json#/$defs/date"
+            },
+            "lastRegularEnd": {
+              "$ref": "common.schema.json#/$defs/date"
+            }
+          },
+          "required": [
+            "type",
+            "firstRegularStart",
+            "lastRegularEnd"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "coupon": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "FIXED"
+            },
+            "rate": {
+              "$ref": "common.schema.json#/$defs/decimalInput"
+            }
+          },
+          "required": [
+            "type",
+            "rate"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "STEP_UP"
+            },
+            "rates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rateStep"
+              },
+              "minItems": 1,
+              "maxItems": 1200
+            }
+          },
+          "required": [
+            "type",
+            "rates"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "FLOATING"
+            },
+            "indexId": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "fixingCalendarId": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "fixingLagBusinessDays": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "gearing": {
+              "$ref": "common.schema.json#/$defs/decimalInput",
+              "default": "1"
+            },
+            "spread": {
+              "$ref": "common.schema.json#/$defs/decimalInput",
+              "default": "0"
+            },
+            "floor": {
+              "$ref": "common.schema.json#/$defs/decimalInput"
+            },
+            "cap": {
+              "$ref": "common.schema.json#/$defs/decimalInput"
+            }
+          },
+          "required": [
+            "type",
+            "indexId",
+            "fixingCalendarId",
+            "fixingLagBusinessDays"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rateStep": {
+      "type": "object",
+      "properties": {
+        "effectiveDate": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "rate": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        }
+      },
+      "required": [
+        "effectiveDate",
+        "rate"
+      ],
+      "additionalProperties": false
+    },
+    "repayment": {
+      "type": "object",
+      "properties": {
+        "periodEnd": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/decimalInput"
+        }
+      },
+      "required": [
+        "periodEnd",
+        "amount"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
