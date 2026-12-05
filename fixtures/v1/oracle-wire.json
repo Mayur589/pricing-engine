@@ -1,0 +1,275 @@
+{
+  "cashflows": {
+    "metadata": {
+      "datasets": {
+        "calendars": {
+          "id": "fixture-calendars",
+          "sha256": "cd6900be77ddb07f68481f159241352eb1c1095e7ab3043cce1e1954eeb4157b"
+        },
+        "terms": {
+          "id": "fixture-terms",
+          "sha256": "720ae46683216328dc92ec4f860d91e057da3190888feec58f65878bed05b405"
+        }
+      },
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "CASHFLOWS",
+    "requestId": "example-cashflows",
+    "result": {
+      "accruedAmount": "0.00000000",
+      "currency": "USD",
+      "events": [
+        {
+          "accruedContribution": "0.00000000",
+          "amount": "50.00000000",
+          "annualRate": "0.050000000000",
+          "entitled": true,
+          "paymentDate": "2026-01-02",
+          "periodIndex": 1,
+          "rateSource": "CONTRACT",
+          "type": "COUPON",
+          "yearFraction": "1.000000000000"
+        },
+        {
+          "accruedContribution": "0.00000000",
+          "amount": "50.00000000",
+          "annualRate": "0.050000000000",
+          "entitled": true,
+          "paymentDate": "2027-01-02",
+          "periodIndex": 2,
+          "rateSource": "CONTRACT",
+          "type": "COUPON",
+          "yearFraction": "1.000000000000"
+        },
+        {
+          "amount": "1000.00000000",
+          "entitled": true,
+          "paymentDate": "2027-01-02",
+          "periodIndex": 2,
+          "type": "PRINCIPAL"
+        }
+      ],
+      "outstandingPrincipal": "1000.00000000",
+      "settlementDate": "2025-01-02"
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "curve-price": {
+    "metadata": {
+      "datasets": {
+        "calendars": {
+          "id": "fixture-calendars",
+          "sha256": "cd6900be77ddb07f68481f159241352eb1c1095e7ab3043cce1e1954eeb4157b"
+        },
+        "market": {
+          "id": "fixture-market",
+          "sha256": "ff8e14274b40a24c9aee9dee7ad49d70f2a6ecbd586dadb6766b4d89ec952c2b"
+        },
+        "terms": {
+          "id": "fixture-terms",
+          "sha256": "720ae46683216328dc92ec4f860d91e057da3190888feec58f65878bed05b405"
+        }
+      },
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "PRICE_CURVE",
+    "requestId": "example-curve",
+    "result": {
+      "accruedAmount": "0.00000000",
+      "accruedPer100": "0.000000000000",
+      "cleanAmount": "992.50000000",
+      "cleanPer100": "99.250000000000",
+      "currency": "USD",
+      "dirtyAmount": "992.50000000",
+      "dirtyPer100": "99.250000000000",
+      "outstandingPrincipal": "1000.00000000",
+      "settlementDate": "2025-01-02"
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "demand-arc": {
+    "metadata": {
+      "datasets": {},
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "DEMAND_ARC",
+    "requestId": "example-demand-arc",
+    "result": {
+      "arcElasticity": "-2.333333333333",
+      "currency": "USD",
+      "priceType": "CLEAN",
+      "quantityUnit": "BONDS"
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "demand-model": {
+    "metadata": {
+      "datasets": {},
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "DEMAND_MODEL",
+    "requestId": "example-demand-model",
+    "result": {
+      "currency": "USD",
+      "priceType": "CLEAN",
+      "quantityUnit": "BONDS",
+      "scenarios": [
+        {
+          "pointElasticity": "-2.000000000000",
+          "price": "100.000000000000",
+          "quantity": "1000.00000000",
+          "quantitySlope": "-20.000000000000"
+        },
+        {
+          "pointElasticity": "-2.000000000000",
+          "price": "110.000000000000",
+          "quantity": "826.44628099",
+          "quantitySlope": "-15.026296018032"
+        }
+      ]
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "schedule": {
+    "metadata": {
+      "datasets": {
+        "calendars": {
+          "id": "fixture-calendars",
+          "sha256": "cd6900be77ddb07f68481f159241352eb1c1095e7ab3043cce1e1954eeb4157b"
+        },
+        "terms": {
+          "id": "fixture-terms",
+          "sha256": "720ae46683216328dc92ec4f860d91e057da3190888feec58f65878bed05b405"
+        }
+      },
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "SCHEDULE",
+    "requestId": "example-schedule",
+    "result": {
+      "bondId": "FIXED-2Y",
+      "currency": "USD",
+      "periods": [
+        {
+          "detachmentDate": "2026-01-02",
+          "end": "2026-01-02",
+          "openingPrincipal": "1000.00000000",
+          "paymentDate": "2026-01-02",
+          "periodIndex": 1,
+          "referencePeriods": [
+            {
+              "end": "2026-01-02",
+              "start": "2025-01-02"
+            }
+          ],
+          "start": "2025-01-02",
+          "yearFraction": "1.000000000000"
+        },
+        {
+          "detachmentDate": "2027-01-02",
+          "end": "2027-01-02",
+          "openingPrincipal": "1000.00000000",
+          "paymentDate": "2027-01-02",
+          "periodIndex": 2,
+          "referencePeriods": [
+            {
+              "end": "2027-01-02",
+              "start": "2026-01-02"
+            }
+          ],
+          "start": "2026-01-02",
+          "yearFraction": "1.000000000000"
+        }
+      ],
+      "redemptions": [
+        {
+          "amount": "1000.00000000",
+          "paymentDate": "2027-01-02",
+          "periodEnd": "2027-01-02",
+          "principalRetired": "1000.00000000"
+        }
+      ]
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "solve-yield": {
+    "metadata": {
+      "datasets": {
+        "calendars": {
+          "id": "fixture-calendars",
+          "sha256": "cd6900be77ddb07f68481f159241352eb1c1095e7ab3043cce1e1954eeb4157b"
+        },
+        "terms": {
+          "id": "fixture-terms",
+          "sha256": "720ae46683216328dc92ec4f860d91e057da3190888feec58f65878bed05b405"
+        }
+      },
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "SOLVE_YIELD",
+    "requestId": "example-solve-yield",
+    "result": {
+      "accruedAmount": "0.00000000",
+      "accruedPer100": "0.000000000000",
+      "annualYield": "0.054056736545",
+      "cleanAmount": "992.50000000",
+      "cleanPer100": "99.250000000000",
+      "compoundsPerYear": 1,
+      "currency": "USD",
+      "dirtyAmount": "992.50000000",
+      "dirtyPer100": "99.250000000000",
+      "iterations": 52,
+      "outstandingPrincipal": "1000.00000000",
+      "priceResidualPer100": "0.000000000000141772212790",
+      "settlementDate": "2025-01-02",
+      "yieldConvention": "PERIODIC_ACT_365F"
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  },
+  "yield-price": {
+    "metadata": {
+      "datasets": {
+        "calendars": {
+          "id": "fixture-calendars",
+          "sha256": "cd6900be77ddb07f68481f159241352eb1c1095e7ab3043cce1e1954eeb4157b"
+        },
+        "terms": {
+          "id": "fixture-terms",
+          "sha256": "720ae46683216328dc92ec4f860d91e057da3190888feec58f65878bed05b405"
+        }
+      },
+      "engineVersion": "0.1.0",
+      "numericProfile": "DECIMAL42_HALF_EVEN"
+    },
+    "operation": "PRICE_YIELD",
+    "requestId": "example-yield",
+    "result": {
+      "accruedAmount": "0.00000000",
+      "accruedPer100": "0.000000000000",
+      "annualYield": "0.050000000000",
+      "cleanAmount": "1000.00000000",
+      "cleanPer100": "100.000000000000",
+      "compoundsPerYear": 1,
+      "currency": "USD",
+      "dirtyAmount": "1000.00000000",
+      "dirtyPer100": "100.000000000000",
+      "outstandingPrincipal": "1000.00000000",
+      "settlementDate": "2025-01-02",
+      "yieldConvention": "PERIODIC_ACT_365F"
+    },
+    "schemaVersion": 1,
+    "status": "OK"
+  }
+}

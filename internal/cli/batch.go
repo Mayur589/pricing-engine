@@ -2,35 +2,119 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"io"
+	"sync"
 )
 
-func runSerialBatch(engine dispatcher, input io.Reader, stdout, stderr io.Writer) int {
+type batchJob struct {
+	row     []byte
+	outcome chan batchOutcome
+}
+
+type batchOutcome struct {
+	envelope   responseEnvelope
+	diagnostic error
+}
+
+type batchSlot struct {
+	lineNumber int
+	outcome    <-chan batchOutcome
+	readErr    error
+}
+
+func batchWindow(workers int) int { return max(8, 4*workers) }
+
+// runBatch owns input so a fatal output error can interrupt a blocked read.
+func runBatch(input io.ReadCloser, workers int, dispatch func([]byte) (responseEnvelope, error), stdout, stderr io.Writer) int {
+	window := batchWindow(workers)
+	inFlight := make(chan struct{}, window)
+	ordered := make(chan batchSlot, window)
+	jobs := make(chan batchJob)
+	stop := make(chan struct{})
+	var running sync.WaitGroup
+	for range workers {
+		running.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				case job, open := <-jobs:
+					if !open {
+						return
+					}
+					envelope, diagnostic := dispatch(job.row)
+					job.outcome <- batchOutcome{envelope, diagnostic}
+				}
+			}
+		})
+	}
+	running.Go(func() {
+		defer close(jobs)
+		defer close(ordered)
+		readBatch(input, stop, inFlight, ordered, jobs)
+	})
+	status := emitBatch(ordered, inFlight, stdout, stderr)
+	close(stop)
+	_ = input.Close()
+	running.Wait()
+	return status
+}
+
+func readBatch(input io.Reader, stop <-chan struct{}, inFlight chan struct{}, ordered chan<- batchSlot, jobs chan<- batchJob) {
 	reader := jsonlReader{input: bufio.NewReaderSize(input, 32*1024)}
-	status := 0
 	for lineNumber := 1; ; lineNumber++ {
+		// Reserve space before reading so queued work and completed results share
+		// the same bound, even if the emitter is waiting for an early row.
+		select {
+		case <-stop:
+			return
+		case inFlight <- struct{}{}:
+		}
 		row, oversized, err := reader.next()
 		if errors.Is(err, io.EOF) {
-			return status
+			<-inFlight
+			return
 		}
 		if err != nil {
-			return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "read batch line %d: %v", lineNumber, err))
+			// Report the read failure after emitting every complete preceding row.
+			ordered <- batchSlot{lineNumber: lineNumber, readErr: err}
+			return
 		}
-		var envelope responseEnvelope
-		var diagnostic error
+		outcome := make(chan batchOutcome, 1)
+		ordered <- batchSlot{lineNumber: lineNumber, outcome: outcome}
 		if oversized {
-			envelope, diagnostic = errorEnvelope(Request{}, inputError("ROW_TOO_LARGE", "", "batch row exceeds %d bytes", maxRequestBytes))
-		} else {
-			envelope, diagnostic = engine.dispatch(row)
+			envelope, diagnostic := errorEnvelope(Request{}, inputError("ROW_TOO_LARGE", "", "batch row exceeds %d bytes", maxRequestBytes))
+			outcome <- batchOutcome{envelope, diagnostic}
+			continue
 		}
-		envelope.LineNumber = lineNumber
-		rowStatus := writeResponse(stdout, stderr, envelope, diagnostic)
+		// The reader reuses its buffer for the next line.
+		job := batchJob{row: bytes.Clone(row), outcome: outcome}
+		select {
+		case <-stop:
+			return
+		case jobs <- job:
+		}
+	}
+}
+
+func emitBatch(ordered <-chan batchSlot, inFlight <-chan struct{}, stdout, stderr io.Writer) int {
+	status := 0
+	for slot := range ordered {
+		if slot.readErr != nil {
+			return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "read batch line %d: %v", slot.lineNumber, slot.readErr))
+		}
+		result := <-slot.outcome
+		result.envelope.LineNumber = slot.lineNumber
+		rowStatus := writeResponse(stdout, stderr, result.envelope, result.diagnostic)
 		if rowStatus == 2 {
 			return rowStatus
 		}
+		<-inFlight
 		status = max(status, rowStatus)
 	}
+	return status
 }
 
 type jsonlReader struct {

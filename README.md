@@ -27,16 +27,17 @@ run without `--market`. Demand examples only need their request files.
 ./bin/bond-engine run --request fixtures/v1/demand-model.json
 ```
 
-Run the serial JSONL example with one worker. Batch writes one response per
-physical line, including blank lines, and continues after any request error.
+Run the JSONL example with four workers. Batch writes one response per physical
+line, including blank lines, in input order and continues after any request error.
 
 ```sh
 ./bin/bond-engine batch --calendars fixtures/v1/calendars.json \
   --terms fixtures/v1/terms.json --market fixtures/v1/market.json \
-  --input fixtures/v1/requests.jsonl --workers 1
+  --input fixtures/v1/requests.jsonl --workers 4
 ```
 
-Each batch row can contain up to 1 MiB, excluding its LF or CRLF delimiter.
+Choose 1–32 workers. The default is one worker. Each batch row can contain up to
+1 MiB, excluding its LF or CRLF delimiter.
 
 `validate` is silent on success. `run` writes one JSON response to stdout.
 Exit codes are `0` for success, `1` for a request error, and `2` for usage,

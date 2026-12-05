@@ -41,7 +41,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		flags.StringVar(&requestPath, "request", "", "request JSON (up to 1 MiB)")
 	case "batch":
 		flags.StringVar(&batchPath, "input", "", "JSONL requests (up to 1 MiB per row)")
-		flags.IntVar(&workers, "workers", 1, "number of batch workers (1 for serial execution)")
+		flags.IntVar(&workers, "workers", 1, "number of batch workers (1–32)")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -58,8 +58,11 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	if command == "run" && requestPath == "" {
 		return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "--request is required"))
 	}
-	if command == "batch" && (batchPath == "" || workers != 1) {
-		return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "batch requires --input and supports --workers 1"))
+	if command == "batch" && batchPath == "" {
+		return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "batch requires --input"))
+	}
+	if command == "batch" && (workers < 1 || workers > 32) {
+		return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "--workers must be between 1 and 32"))
 	}
 	if command == "validate" && paths == (dataPaths{}) {
 		return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "supply at least one dataset to validate"))
@@ -77,8 +80,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return writeStartupError(stderr, inputError("INVALID_REQUEST", "", "open batch input: %v", err))
 		}
-		defer file.Close()
-		return runSerialBatch(engine, file, stdout, stderr)
+		return runBatch(file, workers, engine.dispatch, stdout, stderr)
 	}
 	data, err := readLimitedFile(requestPath, maxRequestBytes)
 	if errors.Is(err, errFileTooLarge) {

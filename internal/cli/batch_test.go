@@ -5,8 +5,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 )
 
 func TestCLIBatchContinuesAfterBadRows(t *testing.T) {
@@ -64,7 +66,8 @@ func TestCLIBatchMatchesSingleResponse(t *testing.T) {
 func TestCLIBatchUsageAndIOFailures(t *testing.T) {
 	for _, args := range [][]string{
 		{"batch"},
-		{"batch", "--input", "unused", "--workers", "2"},
+		{"batch", "--input", "unused", "--workers", "0"},
+		{"batch", "--input", "unused", "--workers", "33"},
 		{"batch", "--input", t.TempDir() + "/missing.jsonl"},
 	} {
 		var stdout, stderr bytes.Buffer
@@ -75,12 +78,124 @@ func TestCLIBatchUsageAndIOFailures(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	line := compactFixtureRequest(t, "demand-arc.json") + "\n"
 	stream := io.MultiReader(strings.NewReader(line), failingBatchReader{})
-	code := runSerialBatch(dispatcher{}, stream, &stdout, &stderr)
+	code := runBatch(io.NopCloser(stream), 4, dispatcher{}.dispatch, &stdout, &stderr)
 	rows := readBatchResponses(t, stdout.Bytes())
 	if code != 2 || len(rows) != 1 || rows[0].Status != "OK" || !strings.Contains(stderr.String(), "read batch line 2") {
 		t.Errorf("I/O failure returned %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
 }
+
+func TestCLIBatchWorkerCountsProduceIdenticalOutput(t *testing.T) {
+	curve := compactFixtureRequest(t, "curve-price.json")
+	solve := compactFixtureRequest(t, "solve-yield.json")
+	demand := compactFixtureRequest(t, "demand-model.json")
+	batch := strings.Join([]string{solve, `{"broken":`, curve, strings.Repeat("x", maxRequestBytes+1), demand, "", curve}, "\n")
+	input := writeCLIFile(t, "mixed.jsonl", []byte(batch))
+	args := []string{"batch", "--input", input, "--calendars", fixtureDirectory + "calendars.json",
+		"--terms", fixtureDirectory + "terms.json", "--market", fixtureDirectory + "market.json"}
+	var serial []byte
+	for _, workers := range []string{"1", "4", "8"} {
+		t.Run(workers, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Main(append(args, "--workers", workers), &stdout, &stderr)
+			rows := readBatchResponses(t, stdout.Bytes())
+			if code != 1 || stderr.Len() != 0 || len(rows) != 7 || rows[0].Status != "OK" || rows[6].Status != "OK" || rows[3].Status != "ERROR" {
+				t.Fatalf("batch returned %d with stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+			}
+			if workers == "1" {
+				serial = bytes.Clone(stdout.Bytes())
+			} else if !bytes.Equal(serial, stdout.Bytes()) {
+				t.Errorf("stdout for %s workers differs from one worker", workers)
+			}
+		})
+	}
+}
+
+func TestBatchSlowFirstRowBoundsPendingWork(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const workers = 4
+		limit := batchWindow(workers)
+		total := limit * 2
+		var input strings.Builder
+		for i := 1; i <= total; i++ {
+			input.WriteString(strconv.Itoa(i) + "\n")
+		}
+		releaseFirst := make(chan struct{})
+		started := make(chan string, total)
+		finished := make(chan string, total)
+		dispatch := func(row []byte) (responseEnvelope, error) {
+			id := string(row)
+			started <- id
+			if id == "1" {
+				<-releaseFirst
+			}
+			finished <- id
+			return successEnvelope(Request{ID: id, Operation: ScheduleOperation}, nil, id), nil
+		}
+		var stdout, stderr bytes.Buffer
+		status := make(chan int, 1)
+		go func() {
+			status <- runBatch(io.NopCloser(strings.NewReader(input.String())), workers, dispatch, &stdout, &stderr)
+		}()
+		synctest.Wait()
+		if len(started) != limit || len(finished) != limit-1 || stdout.Len() != 0 {
+			t.Errorf("while first row was blocked: started %d, finished %d, wrote %d bytes; want %d, %d, 0", len(started), len(finished), stdout.Len(), limit, limit-1)
+		}
+		close(releaseFirst)
+		if code := <-status; code != 0 || stderr.Len() != 0 {
+			t.Fatalf("batch returned %d, stderr = %q", code, stderr.String())
+		}
+		rows := readBatchResponses(t, stdout.Bytes())
+		if len(rows) != total {
+			t.Fatalf("got %d responses, want %d", len(rows), total)
+		}
+		for i, row := range rows {
+			if row.RequestID == nil || *row.RequestID != strconv.Itoa(i+1) {
+				t.Errorf("response %d contains out-of-order request ID %v", i+1, row.RequestID)
+			}
+		}
+	})
+}
+
+func TestBatchWriteFailureInterruptsInput(t *testing.T) {
+	row := compactFixtureRequest(t, "demand-arc.json") + "\n"
+	synctest.Test(t, func(t *testing.T) {
+		input := &blockingBatchInput{first: strings.NewReader(row), reading: make(chan struct{}), closed: make(chan struct{})}
+		stdout := batchWriter(func([]byte) (int, error) {
+			<-input.reading
+			return 0, errors.New("write failure")
+		})
+		var stderr bytes.Buffer
+		code := runBatch(input, 4, dispatcher{}.dispatch, stdout, &stderr)
+		if code != 2 || !strings.Contains(stderr.String(), "write response: write failure") {
+			t.Errorf("write failure returned %d, stderr = %q", code, stderr.String())
+		}
+	})
+}
+
+type blockingBatchInput struct {
+	first   *strings.Reader
+	reading chan struct{}
+	closed  chan struct{}
+}
+
+func (input *blockingBatchInput) Read(buffer []byte) (int, error) {
+	if input.first.Len() > 0 {
+		return input.first.Read(buffer)
+	}
+	close(input.reading)
+	<-input.closed
+	return 0, io.ErrClosedPipe
+}
+
+func (input *blockingBatchInput) Close() error {
+	close(input.closed)
+	return nil
+}
+
+type batchWriter func([]byte) (int, error)
+
+func (writer batchWriter) Write(data []byte) (int, error) { return writer(data) }
 
 type failingBatchReader struct{}
 
